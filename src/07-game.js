@@ -200,7 +200,7 @@ function updHUD(dt){
  setBar('#sHp',P.hp);setBar('#sSt',P.st);setBar('#sFood',P.food);setBar('#sWater',P.water);$('#xpb').style.width=(xp/xpNeed(lvl)*100)+'%';$('#xpl').textContent=`Úroveň ${lvl}`+(pts?` · ${pts} ${pts===1?'bod':'body'} k rozdělení`:'');
  const h=time*24,hh=Math.floor(h),mm=Math.floor((h-hh)*60);$('#dayN').textContent='Den '+day;$('#timeN').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
  const w=$('#warn'),per=testMode?1:7,rem=(per-day%per)%per;
- $('#weatherN').textContent=WNAME[weather.type];
+ $('#weatherN').textContent=WNAME[weather.type];$('#runN').textContent=`Přežito: ${run.nights} ${nocí(run.nights)} · ${fmt(runScore())} b.`+(run.ranked?'':' · trénink');
  if(bloodNow()){w.textContent='Krvavý měsíc! Přežij do 4:00';w.className='w now'}else if(rem===0&&h<22){w.textContent='Dnes ve 22:00 krvavý měsíc';w.className='w now'}else{w.textContent=rem===1?'Krvavý měsíc zítra v noci':`Krvavý měsíc za ${rem} ${rem<5?'dny':'dní'}`;w.className='w'}
  $('#hint').hidden=!(state==='play'&&!invOpen&&lockOK&&document.pointerLockElement!==canvas);
  const ti=invOpen?null:targetInfo(pick(3.2));if(search.key)$('#target').textContent='Prohledávám…';else $('#target').textContent=ti?ti.n:'';
@@ -240,19 +240,40 @@ function toggleInv(){invOpen=!invOpen;$('#inv').hidden=!invOpen;$('#cross').hidd
 
 /* ================= stavy, ukládání ================= */
 const densMods=new Map(),blkMods=new Map(),removedObjs=new Set(),removedTufts=new Set();
-function die(){if(state==='dead')return;state='dead';mouseL=mouseR=false;aiming=false;if(document.pointerLockElement)document.exitPointerLock();$('#deadTxt').textContent=`Vydržel jsi do ${day}. dne a zabil ${kills} ${kills===1?'zombíka':kills>=2&&kills<=4?'zombíky':'zombíků'}. Výbava ti zůstala.`;$('#dead').hidden=false;$('#hud').hidden=true;save()}
-function respawn(){if(bed&&B(...bkey(bed.k))===BEDROLL)P.pos.set(bed.x,bed.y,bed.z);else{bed=null;P.pos.set(spawn.x,spawn.y,spawn.z)}P.vel.set(0,0,0);P.hp=100;P.st=100;P.food=Math.max(P.food,50);P.water=Math.max(P.water,50);P.sick=0;
- for(let i=zombies.length-1;i>=0;i--){if(zombies[i].pos.distanceTo(P.pos)<22){zombies[i].remove();zombies.splice(i,1)}}$('#dead').hidden=true;startPlay()}
+/* ================= běh (jeden život) a žebříček ================= */
+const RANKED_DAY=480,API='api/';
+let run={id:null,ranked:false,nights:0,heads:0,moons:0,over:false};
+const runScore=()=>run.nights*1000+run.moons*3000+kills*10+run.heads*5;
+const fmt=n=>Math.round(n).toLocaleString('cs-CZ');
+const nocí=n=>n===1?'noc':n>=2&&n<=4?'noci':'nocí';
+function getName(){try{return localStorage.getItem('pustina-name')||''}catch(e){return''}}
+function cleanName(n){return String(n||'').replace(/[\u0000-\u001f<>&"'`\\]/g,'').replace(/\s+/g,' ').trim().slice(0,16)}
+async function api(path,body){const r=await fetch(API+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
+function renderTop(list,meRank){const ol=$('#top');if(!list||!list.length){ol.innerHTML='<li class="empty">Zatím tu nikdo není. Buď první!</li>';return}
+ ol.innerHTML=list.map((s,i)=>`<li class="${meRank===i+1?'me':''}"><span class="rk">${i+1}</span><b>${esc(s.name)}</b><span class="nn">${fmt(s.nights)}</span><span>${fmt(s.score)}</span></li>`).join('')}
+async function loadTop(){$('#topNote').textContent='';try{const j=await api('top');renderTop(j.top);$('#topNote').textContent=j.total>10?`Celkem ${fmt(j.total)} zapsaných přeživších.`:''}
+ catch(e){$('#top').innerHTML='<li class="empty">Žebříček je teď nedostupný.</li>';$('#topNote').textContent='Funguje na pustina.neonbay.eu.'}}
+function die(){if(state==='dead')return;state='dead';run.over=true;mouseL=mouseR=false;aiming=false;if(document.pointerLockElement)document.exitPointerLock();
+ try{localStorage.removeItem(SAVE_KEY)}catch(e){}
+ const sc=runScore();
+ $('#deadStats').innerHTML=[[run.nights,'přežitých '+nocí(run.nights)],[sc,'skóre'],[kills,'zabitých zombíků'],[run.moons,'krvavých měsíců']].map(([v,l])=>`<div><b>${fmt(v)}</b><span>${l}</span></div>`).join('');
+ $('#dead').hidden=false;$('#hud').hidden=true;
+ const t=$('#deadTxt');
+ if(!run.ranked){t.textContent='Trénink se do žebříčku nepočítá.';return}
+ if(!run.id){t.textContent='Žebříček nebyl dostupný, výsledek se nezapíše.';return}
+ t.textContent='Zapisuji výsledek do žebříčku…';
+ api('score',{id:run.id,name:getName(),nights:run.nights,kills,heads:run.heads,moons:run.moons,level:lvl}).then(j=>{t.textContent=j.rank&&j.rank<=10?`Jsi ${j.rank}. nejlepší přeživší ze všech!`:j.rank?`Umístil ses na ${fmt(j.rank)}. místě z ${fmt(j.total)}.`:'Výsledek zapsán.';renderTop(j.top,j.rank)})
+  .catch(e=>{t.textContent='Výsledek se nepodařilo zapsat: '+e.message})}
 function startPlay(){state='play';invOpen=false;$('#inv').hidden=true;$('#cross').hidden=false;$('#menu').hidden=$('#pause').hidden=true;$('#hud').hidden=false;heldId=-1;invDirty=true;initAudio();lock();canvas.focus()}
 function pause(){if(state!=='play')return;state='pause';mouseL=mouseR=false;aiming=false;$('#pause').hidden=false;$('#pnote').textContent=save()?'Hra je uložená.':''}
 function resume(){$('#pause').hidden=true;startPlay()}
-function toMenu(){save();state='menu';for(const z of zombies)z.remove();zombies.length=0;for(const a of arrows)scene.remove(a.m);arrows.length=0;$('#pause').hidden=$('#hud').hidden=true;$('#bloodv').style.opacity=0;showMenu()}
-function showMenu(){$('#menu').hidden=false;const sv=readSave();$('#bCont').hidden=!sv;$('#bNew').classList.toggle('main',!sv);$('#bNew').textContent=sv?'Nová hra (přepíše uložení)':'Nová hra'}
+function toMenu(){if(!run.over)save();state='menu';$('#dead').hidden=true;for(const z of zombies)z.remove();zombies.length=0;for(const a of arrows)scene.remove(a.m);arrows.length=0;$('#pause').hidden=$('#hud').hidden=true;$('#bloodv').style.opacity=0;showMenu()}
+function showMenu(){$('#menu').hidden=false;$('#oName').value=getName();loadTop();const sv=readSave();$('#bCont').hidden=!sv;$('#bNew').classList.toggle('main',!sv);$('#bNew').textContent=sv?'Nová hra (přepíše uložení)':'Nová hra'}
 let worldUsed=false,fresh=true;
-const SAVE_KEY='pustina-save-v3';let bed=null,exploreT=0,animT=2;const looted=new Set();const bkey=k=>[k%WX,(k/(WX*WZ))|0,((k/WX)|0)%WZ];
+const SAVE_KEY='pustina-save-v4';let bed=null,exploreT=0,animT=2;const looted=new Set();const bkey=k=>[k%WX,(k/(WX*WZ))|0,((k/WX)|0)%WZ];
 function readSave(){try{const s=localStorage.getItem(SAVE_KEY);return s?JSON.parse(s):null}catch(e){return null}}
 function save(){if(!worldUsed)return false;try{const dm=[],bm=[];for(const[i,v]of densMods)dm.push(i,v[0],v[1]);for(const[i,t]of blkMods)bm.push(i,t);
- localStorage.setItem(SAVE_KEY,JSON.stringify({seed,dm,bm,ro:[...removedObjs],rt:[...removedTufts],p:[P.pos.x,P.pos.y,P.pos.z,P.yaw,P.pitch,P.hp,P.st,P.food,P.water],inv:inv.map(s=>s?[s.id,s.n]:0),time,day,dayLen,testMode,kills,dr:[...doors].map(([k,d])=>[k,d.rot,d.open?1:0]),lo:[...looted],bed,xp:[xp,lvl,pts,perks],ex:[...explored].map((v,i)=>v?i:-1).filter(i=>i>=0)}));return true}catch(e){return false}}
+ localStorage.setItem(SAVE_KEY,JSON.stringify({seed,dm,bm,ro:[...removedObjs],rt:[...removedTufts],p:[P.pos.x,P.pos.y,P.pos.z,P.yaw,P.pitch,P.hp,P.st,P.food,P.water],inv:inv.map(s=>s?[s.id,s.n]:0),time,day,dayLen,testMode,kills,dr:[...doors].map(([k,d])=>[k,d.rot,d.open?1:0]),lo:[...looted],bed,xp:[xp,lvl,pts,perks],ex:[...explored].map((v,i)=>v?i:-1).filter(i=>i>=0),run}));return true}catch(e){return false}}
 function buildWorld(s,sv){
  genWorld(s);densMods.clear();blkMods.clear();removedObjs.clear();removedTufts.clear();looted.clear();explored.fill(0);mapBase=null;for(const[k,g]of doorMeshes){scene.remove(g)}doorMeshes.clear();
  if(sv){if(sv.dr){doors.clear();for(const[k,r,o]of sv.dr)doors.set(k,{rot:r,open:!!o})}if(sv.lo)for(const k of sv.lo)looted.add(k);if(sv.ex)for(const i of sv.ex)explored[i]=1}
@@ -262,7 +283,8 @@ function buildWorld(s,sv){
  if(sv){for(const id of sv.ro)if(objs[id])hideObj(objs[id]);for(const i of sv.rt)if(tufts[i]){tufts[i].alive=false;removedTufts.add(i);tmpM.makeScale(0,0,0);OBJM.tu.setMatrixAt(i,tmpM)}OBJM.tu.instanceMatrix.needsUpdate=true}
 }
 function newGame(){
- testMode=$('#oTest').checked;dayLen=+$('#oDay').value;
+ testMode=$('#oTest').checked;dayLen=testMode?300:RANKED_DAY;run={id:null,ranked:!testMode,nights:0,heads:0,moons:0,over:false};
+ if(run.ranked)api('run',{}).then(j=>{run.id=j.id;save()}).catch(()=>{msg('Žebříček je nedostupný – tahle hra se do něj nezapíše.','r')});
  if(worldUsed||!fresh){$('#loading').hidden=false;$('#loading').textContent='Generuji novou pustinu…'}
  setTimeout(()=>{
   if(worldUsed||!fresh)buildWorld((Math.random()*1e9)|0,null);worldUsed=true;fresh=false;$('#loading').hidden=true;
@@ -271,18 +293,22 @@ function newGame(){
   time=.3;day=1;kills=0;wasBlood=false;hordeLeft=0;inv=new Array(36).fill(null);sel=0;addItem(112,1);addItem(105,3);addItem(110,1);addItem(17,2);
   bed=null;xp=0;lvl=1;pts=0;for(const k in perks)perks[k]=0;for(const a of animals)a.remove();animals.length=0;
   if(testMode){addItem(2,40);addItem(1,30);addItem(4,10);addItem(119,1);addItem(117,1);addItem(118,40);addItem(120,1);addItem(109,4);addItem(5,1);time=.86;msg('Testovací režim: za chvíli padne noc a přijde horda.','r')}
-  else msg('Prohledej městečko, než padne tma. Bedny se rozbíjí.');
+  else msg('Máš jen jeden život. Prohledej městečko, než padne tma.');
   save();startPlay()},30)}
 function loadSave(s){$('#loading').hidden=false;$('#loading').textContent='Načítám…';
  setTimeout(()=>{if(worldUsed||seed!==s.seed)buildWorld(s.seed,s);worldUsed=true;fresh=false;$('#loading').hidden=true;
   bed=s.bed||null;if(s.xp){[xp,lvl,pts]=s.xp;Object.assign(perks,s.xp[3])}
   const p=s.p;P.pos.set(p[0],p[1]+.05,p[2]);P.vel.set(0,0,0);P.yaw=p[3];P.pitch=p[4];P.hp=p[5];P.st=p[6];P.food=p[7];P.water=p[8];P.sick=0;
-  inv=s.inv.map(x=>x?{id:x[0],n:x[1]}:null);while(inv.length<36)inv.push(null);time=s.time;day=s.day;dayLen=s.dayLen||600;testMode=!!s.testMode;kills=s.kills||0;wasBlood=bloodNow();
+  inv=s.inv.map(x=>x?{id:x[0],n:x[1]}:null);while(inv.length<36)inv.push(null);time=s.time;day=s.day;dayLen=s.dayLen||600;testMode=!!s.testMode;kills=s.kills||0;run=s.run||{id:null,ranked:false,nights:0,heads:0,moons:0,over:false};wasBlood=bloodNow();
   msg('Hra načtena. Den '+day+'.');startPlay()},30)}
-$('#bNew').onclick=()=>{initAudio();newGame()};
+function startNew(){const n=cleanName($('#oName').value);$('#oName').value=n;
+ if(!$('#oTest').checked&&n.length<2){$('#nameNote').textContent='Zadej jméno (2–16 znaků), pod kterým se zapíšeš do žebříčku.';$('#oName').focus();return}
+ try{localStorage.setItem('pustina-name',n)}catch(e){}$('#nameNote').textContent='';$('#dead').hidden=true;initAudio();newGame()}
+$('#bNew').onclick=startNew;$('#bAgain').onclick=()=>{$('#dead').hidden=true;$('#menu').hidden=false;startNew()};$('#bDeadMenu').onclick=toMenu;
+$('#oName').addEventListener('keydown',e=>{if(e.key==='Enter')startNew()});
 $('#bCont').onclick=()=>{initAudio();const s=readSave();if(s)loadSave(s)};
 $('#bResume').onclick=resume;$('#bSave').onclick=()=>{$('#pnote').textContent=save()?'Uloženo.':'Ukládání v tomto prohlížeči není dostupné.'};
-$('#bMenu').onclick=toMenu;$('#bRespawn').onclick=respawn;
+$('#bMenu').onclick=toMenu;
 $('#oPost').onchange=e=>{postOn=e.target.checked};
 $('#oShadow').onchange=e=>{renderer.shadowMap.enabled=e.target.checked;scene.traverse(o=>{if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)}})};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(state==='play'||state==='pause'))save()});
@@ -290,7 +316,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&(state==='
 /* ================= hlavní smyčka ================= */
 let last=performance.now(),saveT=30,menuA=0;
 function update(dt){
- time+=dt/dayLen;if(time>=1){time-=1;day++;msg('Den '+day)}
+ const pt=time;time+=dt/dayLen;if(time>=1){time-=1;day++;msg('Den '+day)}
+ if(pt<.25&&time>=.25){run.nights++;msg(`Přežil jsi ${run.nights}. noc! +1 000 bodů`,'g');sfx('level');addXP(25*run.nights);save()}
  if(keys.ArrowLeft)P.yaw+=2.2*dt;if(keys.ArrowRight)P.yaw-=2.2*dt;if(keys.ArrowUp)P.pitch=clamp(P.pitch+1.8*dt,-1.55,1.55);if(keys.ArrowDown)P.pitch=clamp(P.pitch-1.8*dt,-1.55,1.55);
  const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),moving=(f||s)&&!invOpen;
  const sprint=moving&&(keys.ShiftLeft||keys.ShiftRight)&&P.st>2&&f>0&&!aiming;

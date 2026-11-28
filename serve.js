@@ -5,6 +5,11 @@ const PORT = +process.argv[2] || 8080, ROOT = __dirname;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.json': 'application/json' };
 http.createServer((req, res) => {
+  if (req.url.startsWith('/api/')) {   // při lokálním vývoji přepošle žebříček na server/server.js (port 8091)
+    const pr = http.request({ host: '127.0.0.1', port: 8091, path: req.url, method: req.method, headers: req.headers }, r => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+    pr.on('error', () => { res.writeHead(502); res.end('{"error":"API neběží (node server/server.js)"}'); });
+    return req.pipe(pr);
+  }
   let p = decodeURIComponent(req.url.split('?')[0]);
   if (p === '/') p = '/index.html';
   const f = path.normalize(path.join(ROOT, p));

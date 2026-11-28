@@ -39,3 +39,10 @@ a otestuje ji. Gemini volá sám přes `gemini -p "…"`.
 - `index.html` – hotová hra (jde nahrát i na Raspberry Pi / web hosting spolu se složkou `assets/`)
 
 Ladicí režim: http://localhost:8080/#dev (v konzoli prohlížeče je pak objekt `dev`).
+
+## Provoz na Raspberry Pi (pustina.neonbay.eu)
+- Web: nginx na portu 8090 servíruje `/srv/pustina` (konfigurace v `deploy/nginx-pustina.conf`), Cloudflare tunel `neonbay` → `localhost:8090`.
+- Žebříček: `server/server.js` (Node.js bez závislostí) na `127.0.0.1:8091` jako služba `pustina-api` (`deploy/pustina-api.service`),
+  data v `/srv/pustina-data` (mimo repozitář). Při změně `server.js` se služba sama restartuje.
+- Aktualizace: cron každou minutu `git pull` v `/srv/pustina`.
+- Lokální vývoj se žebříčkem: `node server/server.js` + `npm start` (serve.js přeposílá `/api/` na port 8091).

@@ -38,7 +38,7 @@ class Zombie{
  constructor(x,y,z,kind){
   if(!ZG)zgeo();
   this.pos=new THREE.Vector3(x,y,z);this.vel=new THREE.Vector3();this.w=.3;this.h=1.8;this.onGround=false;this.landV=0;this.kind=kind;
-  const fat=kind==='fat',feral=kind==='feral';this.maxHp=(30+day*4)*(fat?2:feral?1.3:1);this.hp=this.maxHp;this.spd=(fat?.75:1)*(.9+Math.random()*.25)*(feral?1.12:1);
+  const fat=kind==='fat',feral=kind==='feral';this.maxHp=(30+day*5)*(fat?2:feral?1.3:1);this.hp=this.maxHp;this.spd=(fat?.75:1)*(.9+Math.random()*.25)*(feral?1.12:1)*(1+Math.min(.3,(day-1)*.025));
   this.atk=0;this.chew=0;this.groan=2+Math.random()*8;this.ph=Math.random()*6;this.dead=false;this.deadT=0;this.flash=0;this.wander=Math.random()*6.28;this.wT=0;this.stuck=0;this.side=0;this.swing=0;this.tilt=(Math.random()-.5)*.5;
   const r=Math.random;this.skin=new THREE.MeshLambertMaterial({map:ZT.skin,color:new THREE.Color().setHSL(.15+r()*.1,.12+r()*.1,.62+r()*.15)});
   this.shirt=new THREE.MeshLambertMaterial({map:ZT.cloth,color:lin(SHIRTS[r()*SHIRTS.length|0])});const pants=new THREE.MeshLambertMaterial({map:ZT.cloth,color:lin(PANTS[r()*PANTS.length|0])}),shoe=new THREE.MeshLambertMaterial({color:0x1a1614});
@@ -99,7 +99,7 @@ function updZombies(dt){
    else if(z.onGround){if(!bodyHit(z,z.pos.x+dirx*.4,z.pos.y+1.1,z.pos.z+dirz*.4))z.vel.y=7.4;z.stuck+=dt;
     if(z.stuck>1.4){z.stuck=0;if(objSolid(ax,z.pos.y+1,az)||Math.random()<.5)z.side=(Math.random()<.5?-1:1)*1.2;else{const gx=Math.round(ax),gz=Math.round(az),gy=Math.round(z.pos.y+.8);if(D(gx,gy,gz)>0){digTerrain(gx,gy,gz);z.swing=1}else if(D(gx,gy+1,gz)>0){digTerrain(gx,gy+1,gz);z.swing=1}}}}
   }else z.stuck=Math.max(0,z.stuck-dt);
-  if(near){z.atk+=dt;if(z.atk>=1.1){z.atk=0;z.swing=1;hurt((bm?12:8)+day*.6+(z.kind==='fat'?5:0),{x:dirx,z:dirz})}}else z.atk=Math.max(0,z.atk-dt*.5);
+  if(near){z.atk+=dt;if(z.atk>=1.1){z.atk=0;z.swing=1;hurt((bm?12:8)+day*.9+(z.kind==='fat'?5:0),{x:dirx,z:dirz})}}else z.atk=Math.max(0,z.atk-dt*.5);
   z.groan-=dt;if(z.groan<=0){z.groan=4+Math.random()*9;if(dist<28)sfx('groan',1/(1+dist/5))}
   // animace
   const hs=Math.hypot(z.vel.x,z.vel.z);z.ph+=dt*hs*(run?2.6:3.4);const a=Math.min(1,hs/1.2)*(run?.95:.5),s=Math.sin(z.ph);
@@ -115,7 +115,7 @@ function updZombies(dt){
   if(d<.6&&d>1e-4&&Math.abs(A.pos.y-Bz.pos.y)<1.5){const p=(.6-d)/2/d;A.vel.x-=dx*p*6;A.vel.z-=dz*p*6;Bz.vel.x+=dx*p*6;Bz.vel.z+=dz*p*6}}
 }
 let kills=0;
-function killZombie(z,head){z.dead=true;z.deadT=0;sfx('flesh');kills++;addXP((z.kind==='fat'?55:z.kind==='feral'?45:28)+day*2+(head?8:0));if(head){z.head.visible=false;burstAt(z.pos.x,z.pos.y+1.65,z.pos.z,[110,10,10],16)}
+function killZombie(z,head){z.dead=true;z.deadT=0;sfx('flesh');kills++;if(head)run.heads++;addXP((z.kind==='fat'?55:z.kind==='feral'?45:28)+day*2+(head?8:0));if(head){z.head.visible=false;burstAt(z.pos.x,z.pos.y+1.65,z.pos.z,[110,10,10],16)}
  if(Math.random()<.55)give(106,1);if(Math.random()<.2)give(102,2);if(z.kind==='feral'&&Math.random()<.35)give(104,1);if(z.kind==='fat'&&Math.random()<.5)give(113,1)}
 function hitZombie(z,dmg,part,dir,kb=4){
  const head=part==='head';const d=dmg*(head?2.4:1);z.hp-=d;z.flash=.15;z.vel.x+=dir.x*kb;z.vel.z+=dir.z*kb;if(kb>2)z.vel.y=2.2;z.swing=0;
@@ -126,13 +126,13 @@ function hitMarker(head){const c=$('#cross');c.classList.remove('hit','head');vo
 let spawnT=0,hordeLeft=0,wasBlood=false;
 function updSpawns(dt){
  const night=isNight(),bm=bloodNow();
- if(bm&&!wasBlood){hordeLeft=10+day*2;msg('Krvavý měsíc vychází. Horda tě cítí!','r');sfx('horde')}
- if(!bm&&wasBlood){hordeLeft=0;msg('Přežil jsi krvavý měsíc.','g')}
+ if(bm&&!wasBlood){hordeLeft=12+day*3;msg('Krvavý měsíc vychází. Horda tě cítí!','r');sfx('horde')}
+ if(!bm&&wasBlood){hordeLeft=0;run.moons++;msg('Přežil jsi krvavý měsíc! +3 000 bodů','g')}
  wasBlood=bm;$('#bloodv').style.opacity=bm?1:0;
- spawnT-=dt;if(spawnT>0)return;spawnT=bm?1.2:2.6;
- const alive=zombies.filter(z=>!z.dead).length,kind=()=>{const q=Math.random();return q<.15?'fat':(night&&q<.4)||(bm&&q<.5)?'feral':'walker'};
- if(bm){if(hordeLeft>0&&alive<24&&spawnZombie(kind(),20,32))hordeLeft--;if(hordeLeft<=0&&alive<5)hordeLeft=4;return}
- const max=night?6+Math.min(8,day):4;if(alive<max)spawnZombie(kind());
+ spawnT-=dt;if(spawnT>0)return;spawnT=bm?Math.max(.7,1.2-day*.02):Math.max(1.1,2.6-day*.08);
+ const alive=zombies.filter(z=>!z.dead).length,fr=Math.min(.35,day*.025),kind=()=>{const q=Math.random();return q<.12+fr*.3?'fat':(night&&q<.35+fr)||(bm&&q<.5+fr)?'feral':'walker'};
+ if(bm){if(hordeLeft>0&&alive<Math.min(34,22+day)&&spawnZombie(kind(),20,32))hordeLeft--;if(hordeLeft<=0&&alive<5)hordeLeft=4;return}
+ const max=night?6+Math.min(20,Math.floor(day*1.5)):3+Math.min(6,day>>1);if(alive<max)spawnZombie(kind());
 }
 
 /* ================= šípy a částice ================= */

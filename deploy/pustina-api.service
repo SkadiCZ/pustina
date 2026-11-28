@@ -1,0 +1,17 @@
+# /etc/systemd/system/pustina-api.service
+# Cestu k node ověř příkazem `which node` a případně ji uprav v ExecStart.
+[Unit]
+Description=Pustina - zebricek nejlepsich prezivsich
+After=network.target
+
+[Service]
+User=hustle
+WorkingDirectory=/srv/pustina
+Environment=DATA_DIR=/srv/pustina-data
+Environment=PORT=8091
+ExecStart=/usr/bin/node /srv/pustina/server/server.js
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

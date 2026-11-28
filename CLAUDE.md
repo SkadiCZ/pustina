@@ -13,6 +13,12 @@
 - Spuštění: `npm start` → http://localhost:8080. Ladicí háček: `http://localhost:8080/#dev` zpřístupní `window.dev`
   (setTime, spawn, setWeather, P, zombies, animals, setBlock, pick, …).
 
+## Princip hry a žebříček
+- Jeden život, žádné oživení. Cílem je přežít co nejvíc nocí; obtížnost roste s každým dnem (`04-entities.js`: počty, HP, rychlost, podíl zuřivých, horda).
+- Skóre = noci × 1000 + krvavé měsíce × 3000 + zabití × 10 + headshoty × 5. Vzorec je ve hře (`runScore`) i na serveru – měň oba.
+- Žebříček: `server/server.js` (`/api/top`, `/api/run`, `/api/score`), kontroluje délku hry vůči `DAY_LEN` (480 s = `RANKED_DAY` v `07-game.js`).
+- Trénink (testovací režim) se do žebříčku nepočítá.
+
 ## Mapa modulů
 | soubor | obsah |
 |---|---|

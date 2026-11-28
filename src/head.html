@@ -47,6 +47,24 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0c0e;color:var(--bo
 .arow b{display:block}.arow small{display:block;color:var(--mute);font-size:14px}.abtn{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.abtn button,.abtn .btn{font-size:15px;padding:6px 12px;min-height:38px}
 .btn{font-weight:700;color:var(--bone);background:rgba(255,255,255,.06);border:1px solid rgba(235,229,214,.35);display:inline-flex;align-items:center;cursor:pointer}.btn:hover{background:rgba(255,255,255,.14)}
 @media(max-width:640px){.arow{grid-template-columns:48px minmax(0,1fr)}.abtn{grid-column:1/-1;justify-content:flex-start}.ath,.ath img{width:48px;height:48px}}
+.mgrid{display:grid;grid-template-columns:minmax(0,540px) minmax(0,400px);gap:clamp(24px,5vw,80px);align-items:start;width:100%;margin-block:auto}
+.mgrid .col{margin:0}
+.board{background:var(--panel);border:1px solid var(--line);padding:18px 20px 14px}
+.board h2{margin-bottom:10px}
+.bhead,#top li{display:grid;grid-template-columns:30px minmax(0,1fr) 52px 74px;gap:8px;align-items:baseline}
+.bhead{font-size:14px;color:var(--mute);border-bottom:1px solid var(--line);padding-bottom:4px}.bhead span:nth-child(n+3),#top li span:nth-child(n+3){text-align:right}
+#top{list-style:none;margin:0;padding:0}#top li{padding:6px 0;border-bottom:1px solid rgba(235,229,214,.07);font-size:17px}
+#top li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}#top li .rk{color:var(--mute);font-variant-numeric:tabular-nums}
+#top li:nth-child(1) .rk,#top li:nth-child(1) b{color:#e8c25a}#top li:nth-child(2) .rk{color:#cfd3d8}#top li:nth-child(3) .rk{color:#cf8f5a}
+#top li span{font-variant-numeric:tabular-nums;white-space:nowrap}#top li .nn{font-weight:700}
+#top li.me{background:rgba(200,36,43,.18)}#top li.empty{display:block;color:var(--mute)}
+.namef{display:grid;gap:4px;font-weight:600;color:var(--mute);max-width:320px}
+.namef input{font:inherit;font-size:18px;color:var(--bone);background:#1d1f22;border:1px solid rgba(235,229,214,.35);padding:8px 12px;min-height:44px}
+.keysd summary{cursor:pointer;color:var(--mute);font-weight:600;min-height:32px}.keysd .keys{margin-top:6px}
+.dstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:min(560px,100%)}
+.dstats div{background:var(--panel);border:1px solid var(--line);padding:10px 6px}.dstats b{display:block;font-family:'Black Ops One',sans-serif;font-weight:400;font-size:30px;line-height:1.1}.dstats span{color:var(--mute);font-size:14px}
+#clock .run{font-size:16px;color:var(--bone);margin-top:2px}
+@media(max-width:900px){.mgrid{grid-template-columns:minmax(0,1fr)}.dstats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .mapwrap{background:var(--panel);border:1px solid var(--line);padding:18px;width:min(680px,100%)}#mapc{width:min(100%,calc(100vh - 150px));height:auto;display:block;margin:auto}
 #clock{position:absolute;right:16px;top:12px;text-align:right;text-shadow:0 1px 3px #000}
 #clock .d{font-family:'Black Ops One',sans-serif;font-size:30px;line-height:1}
@@ -124,7 +142,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
   <div id="target"></div>
   <div id="sick" hidden>Nevolnost</div>
   <div id="log"></div>
-  <div id="clock"><div class="d" id="dayN">Den 1</div><div class="t"><span id="timeN">07:00</span> · <span id="weatherN">Jasno</span></div><div class="w" id="warn"></div></div>
+  <div id="clock"><div class="d" id="dayN">Den 1</div><div class="t"><span id="timeN">07:00</span> · <span id="weatherN">Jasno</span></div><div class="w" id="warn"></div><div class="t run" id="runN"></div></div>
   <div id="stats">
     <div class="bar" id="sHp" style="--c:#c8242b"><span>Zdraví</span><i><b></b></i><em>100</em></div>
     <div class="bar" id="sSt" style="--c:#d9c25a"><span>Výdrž</span><i><b></b></i><em>100</em></div>
@@ -139,20 +157,23 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
 <div id="hurt"></div>
 
 <div class="screen" id="menu" hidden>
+ <div class="mgrid">
   <div class="col">
-    <h1>PUSTINA<small>Přežij sedm nocí</small></h1>
-    <p class="lead">Opuštěné městečko, lesy a jezera. Ve dne vykrádej domy, kácej a stav. V noci se mrtví dají do běhu a každou sedmou noc vyjde krvavý měsíc – horda půjde přímo po tobě a prokouše se i zdí.</p>
+    <h1>PUSTINA<small>Kolik nocí přežiješ?</small></h1>
+    <p class="lead">Jeden život, žádné oživení. Ve dne vykrádej městečko, kácej a stav úkryt. Každou noc je mrtvých víc a jsou silnější, každou sedmou noc vyjde krvavý měsíc. Přežij co nejvíc nocí a zapiš se mezi nejlepší.</p>
+    <label class="namef">Jméno přeživšího <input id="oName" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="2–16 znaků"></label>
     <div class="btns">
       <button class="main" id="bCont" hidden>Pokračovat</button>
       <button id="bNew" class="main">Nová hra</button>
       <button id="bAssets">Vlastní textury a zvuky</button>
     </div>
+    <p class="note" id="nameNote"></p>
     <div class="opts">
-      <label>Délka dne <select id="oDay"><option value="300">5 minut</option><option value="600" selected>10 minut</option><option value="1200">20 minut</option></select></label>
       <label><input type="checkbox" id="oShadow" checked> Stíny</label>
       <label><input type="checkbox" id="oPost" checked> Filmový obraz</label>
-      <label><input type="checkbox" id="oTest"> Testovací režim (krvavý měsíc každou noc, startovní výbava)</label>
+      <label><input type="checkbox" id="oTest"> Trénink (krvavý měsíc každou noc, startovní výbava – nepočítá se do žebříčku)</label>
     </div>
+    <details class="keysd"><summary>Ovládání</summary>
     <div class="keys">
       <b>W A S D</b><span>pohyb, Shift sprint, mezerník skok/plavání</span>
       <b>Myš</b><span>rozhlížení (šipky také fungují)</span>
@@ -166,8 +187,16 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
       <b>C</b><span>plížení</span>
       <b>Esc</b><span>pauza</span>
     </div>
-    <p class="note" id="mnote">Hra potřebuje klávesnici a myš. Ukládá se automaticky do tohoto prohlížeče.</p>
+    </details>
+    <p class="note" id="mnote">Hra potřebuje klávesnici a myš. Rozehraná hra se ukládá do tohoto prohlížeče.</p>
   </div>
+  <aside class="board" aria-label="Žebříček">
+    <h2>Nejlepší přeživší</h2>
+    <div class="bhead"><span>#</span><span>Jméno</span><span>Noci</span><span>Skóre</span></div>
+    <ol id="top"><li class="empty">Načítám žebříček…</li></ol>
+    <p class="note" id="topNote"></p>
+  </aside>
+ </div>
 </div>
 
 <div class="screen center" id="pause" hidden>
@@ -185,8 +214,9 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
 <div class="screen center" id="dead" hidden>
   <div class="col" style="text-align:center;justify-items:center">
     <div class="big">Zemřel jsi</div>
+    <div class="dstats" id="deadStats"></div>
     <p class="lead" id="deadTxt"></p>
-    <button class="main" id="bRespawn">Oživit u startu</button>
+    <div class="btns" style="justify-content:center"><button class="main" id="bAgain">Nová hra</button><button id="bDeadMenu">Hlavní menu</button></div>
   </div>
 </div>
 
