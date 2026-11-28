@@ -1,0 +1,56 @@
+# Pustina: 7 nocí – instrukce pro Claude Code
+
+3D survival hra ve stylu **7 Days to Die** (ne Minecraft) běžící v prohlížeči. Autor a zadavatel: Petr. Komunikuj česky.
+
+## Jak projekt funguje
+- Výsledkem je **jeden soubor `index.html`**, který se skládá z `src/` příkazem `node build.js` (nebo `npm run watch`).
+  `index.html` nikdy needituj ručně – vždy uprav `src/` a přestav.
+- Three.js **r128** (UMD z cdnjs, globální `THREE`). Nepřecházej na novější verzi bez domluvy – kód používá r128 API
+  (`WebGLMultisampleRenderTarget`, `outputEncoding`, `onBeforeCompile` na Lambert/Standard materiálech).
+- Celý kód běží v jednom bloku `{ ... }` – moduly v `src/` sdílejí jeden scope, pořadí je dané v `build.js`.
+- Žádné bundlery ani npm závislosti pro hru samotnou. Textury a zvuky jsou procedurální; volitelně se přepíšou
+  soubory z `assets/textures/<slot>.png|jpg|webp` a `assets/sounds/<slot>.mp3|ogg|wav` (načítá se jen přes HTTP, ne z file://).
+- Spuštění: `npm start` → http://localhost:8080. Ladicí háček: `http://localhost:8080/#dev` zpřístupní `window.dev`
+  (setTime, spawn, setWeather, P, zombies, animals, setBlock, pick, …).
+
+## Mapa modulů
+| soubor | obsah |
+|---|---|
+| `01-util-textures.js` | šum (Perlin, fbm), generátor procedurálních textur do `TEXC` |
+| `02-defs-world.js` | `BLK` (bloky), `IT` (předměty), `RECIPES`, `UPG` (vylepšování kladivem), `LOOT`, ikony, `genWorld()` – terén jako hustotní pole, město, domy, chatky, příroda |
+| `03-render.js` | renderer, obloha, terén přes **surface nets** s triplanar shaderem, instancované bloky, stromy/keře/balvany/tráva, dveře, praskliny, světla ohňů, baterka, mraky |
+| `04-entities.js` | fyzika postav (`move`, `groundAt`, `solidAt`), zombíci (model z kloubů, AI, kousání bloků), šípy, částice, ruka a nástroje ve výhledu |
+| `05-animals-xp-map.js` | jeleni a králíci, XP/úrovně/dovednosti (`perks`), mapa s odhalováním, okolní zvuky a kroky |
+| `06-fx-weather-assets.js` | PBR materiály s normálovými mapami (`std()`), post-processing (barvy, vinětace, zrnění), počasí, krev, vlastní textury a zvuky (IndexedDB + složka `assets/`) |
+| `07-game.js` | syntetické zvuky `sfx()`, inventář a výroba, interakce (E), kladivo, čas a obloha, HUD, ovládání, ukládání (`localStorage`, klíč `pustina-save-v3`), hlavní smyčka |
+
+Při změně generátoru světa nebo formátu uložení zvyš klíč uložení (`SAVE_KEY`), jinak se staré hry rozbijí.
+
+## Spolupráce s Gemini CLI
+Gemini CLI je nainstalované (`gemini`). Používej ho jako **druhého člena týmu** pro tyto věci:
+
+1. **Generování textur** (rozšíření nanobanana). Spouštěj neinteraktivně, např.:
+   ```
+   gemini --yolo -p "Pomocí nanobanana vygeneruj bezešvou opakovatelnou texturu: old dirty red brick wall with grey mortar, grime and water stains, seamless tileable texture, flat even lighting, no shadows, no objects, no text, photorealistic, square. Výsledek ulož."
+   ```
+   Výstup se uloží do `./nanobanana-output/`. Vyber nejlepší obrázek, zmenši ho na 512×512 a přesuň do
+   `assets/textures/<slot>.png`. Platné sloty a výchozí prompty jsou v poli `ASLOTS` v `06-fx-weather-assets.js`
+   (grass, dirt, rock, sand, asphalt, brick, plaster, planks, concrete, stonewall, steel, roof, floor, skin, cloth, bark).
+   Po přidání textury se podívej na screenshot (viz Testování) a posuď, jestli textura sedí do hry.
+2. **Druhý názor na návrh nebo kód**: `gemini -p "@src/04-entities.js Zhodnoť AI zombíků a navrhni 3 vylepšení ve stylu 7 Days to Die"`.
+   Gemini výstup ber jako podklad, rozhoduješ ty – nic z něj nezapracovávej slepě.
+3. **Herní obsah**: názvy, popisy předmětů, nápady na recepty a události.
+
+Zvuky Gemini CLI generovat neumí – zvukové soubory dodá Petr nebo se stáhnou z freesound.org (licence CC0) do `assets/sounds/`
+(sloty: groan, horde, ambDay, ambNight, rainS, music).
+
+## Postup při každém zadání
+1. Ujasni si požadavek; při větší změně napiš krátký plán.
+2. Uprav `src/`, spusť `node build.js` (kontroluje i syntaxi).
+3. Otestuj: `npm start` v pozadí a `python tools/smoke_test.py` – projdi screenshoty v `tools/out/` a chyby z konzole.
+4. Shrň Petrovi, co se změnilo, co se nepodařilo ověřit a co doporučuješ dál.
+
+## Zásady
+- Styl: realistický, špinavý post-apo jako 7DTD. Žádné kostičkové/minecraftové prvky kromě stavebních bloků.
+- Výkon: cílí na běžné herní PC. Instancuj, neplýtvej světly (počet světel ve scéně musí být stálý – mění se jen intenzita).
+- Nepoužívej obrázky z internetu bez jasné licence; skutečné značky, loga ani postavy z jiných her ne.

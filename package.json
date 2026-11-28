@@ -1,0 +1,12 @@
+{
+  "name": "pustina",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Pustina: 7 nocí – 3D survival ve stylu 7 Days to Die v prohlížeči (Three.js)",
+  "scripts": {
+    "build": "node build.js",
+    "watch": "node build.js --watch",
+    "start": "node build.js && node serve.js 8080",
+    "test": "python tools/smoke_test.py"
+  }
+}

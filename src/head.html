@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pustina: 7 nocí</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: syrový survival – prach, rez a krev, žádné ozdoby
+   IDEA: hra se tváří jako stránky ze zápisníku přeživšího: opotřebované štítky přes živou krajinu
+   PICTURE: celá obrazovka je 3D svět; menu leží na pomalém průletu krajinou při západu slunce
+   COLOUR and TYPE: popelavá tma, kostní bílá a krvavě červená #c8242b; Black Ops One pro titulky, Barlow Condensed pro HUD
+   LAYOUT: HUD po okrajích (staty vlevo dole, čas vpravo nahoře, opasek uprostřed dole), menu jako jeden sloupec vlevo */
+:root{color-scheme:dark;--blood:#c8242b;--bone:#ebe5d6;--ash:#121416;--panel:rgba(14,15,17,.84);--line:rgba(235,229,214,.16);--mute:rgba(235,229,214,.62)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0c0e;color:var(--bone);font:17px/1.45 'Barlow Condensed',system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+[hidden]{display:none!important}
+.hud{position:fixed;inset:0;pointer-events:none}
+#cross{position:absolute;left:50%;top:50%;width:20px;height:20px;transform:translate(-50%,-50%)}
+#cross::before,#cross::after{content:'';position:absolute;background:rgba(255,255,255,.88);box-shadow:0 0 2px #000}
+#cross.hit::before,#cross.hit::after{animation:hm .25s}#cross.head::before,#cross.head::after{animation:hh .35s}
+@keyframes hm{0%{background:#fff;transform:scale(1.6)}}@keyframes hh{0%{background:#ff3030;transform:scale(2)}}
+#compass{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:min(420px,46vw);height:26px;overflow:hidden;background:var(--panel);border:1px solid var(--line);-webkit-mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+#compass .strip{position:absolute;left:50%;top:0;height:100%}
+#compass span{position:absolute;top:3px;transform:translateX(-50%);font-size:13px;color:var(--mute);font-weight:600}
+#compass span.m{color:var(--bone)}#compass span.c{color:var(--bone);font-size:17px;top:1px;font-weight:700}
+#compass::after{content:'';position:absolute;left:50%;top:0;width:2px;height:6px;background:var(--blood)}
+#target{position:absolute;left:50%;top:calc(50% + 28px);transform:translateX(-50%);font-weight:600;font-size:15px;text-shadow:0 1px 3px #000;opacity:.85;white-space:nowrap}
+#sick{position:absolute;left:16px;bottom:128px;background:#5a6a20;color:#fff;font-weight:700;padding:2px 10px;font-size:14px}
+.rec u{text-decoration:none;font-size:13px;font-weight:600;background:#6a3a14;color:#ffd9a8;padding:1px 6px;margin-left:6px;vertical-align:2px}.rec u.no{background:transparent;border:1px solid #6a3a14;color:#c99a6a}
+#cross::before{left:9px;top:3px;width:2px;height:14px}#cross::after{top:9px;left:3px;height:2px;width:14px}
+#ring{position:absolute;left:50%;top:50%;width:46px;height:46px;transform:translate(-50%,-50%) rotate(-90deg)}
+#ring circle{fill:none;stroke:var(--bone);stroke-width:3;stroke-dasharray:100.5;stroke-dashoffset:100.5;opacity:.9}
+#stats{position:absolute;left:16px;bottom:16px;display:grid;gap:5px;width:min(270px,34vw)}
+.bar{display:grid;grid-template-columns:58px 1fr 30px;align-items:center;gap:8px;font-weight:600;font-size:15px;text-shadow:0 1px 2px #000}
+.bar i{display:block;height:11px;background:rgba(0,0,0,.55);border:1px solid var(--line);position:relative;overflow:hidden}
+.bar i b{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--c);transition:width .15s}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.bar.low span,.bar.low em{color:#ff6a6a}
+.xp{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;font-size:13px;font-weight:600;color:var(--mute);text-shadow:0 1px 2px #000}.xp i{display:block;height:4px;background:rgba(0,0,0,.55);position:relative}.xp b{position:absolute;left:0;top:0;bottom:0;background:#d9c25a;width:0}
+#perks{margin-top:14px;display:grid;gap:6px}.perk{display:grid;grid-template-columns:minmax(0,1fr) auto 40px;gap:10px;align-items:center;padding:6px 8px;border:1px solid var(--line)}.perk b{display:block;font-size:17px}.perk small{color:var(--mute);font-size:14px}.perk .dots{color:#d9c25a;letter-spacing:2px;white-space:nowrap}.perk button{min-height:36px;padding:2px 0;font-size:20px}
+.awrap{width:min(860px,100%);display:grid;gap:12px}.awrap h3{font-family:'Black Ops One',sans-serif;font-weight:400;font-size:22px;margin:8px 0 0}
+.arow{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:6px;border:1px solid var(--line);margin-top:6px}
+.ath{width:64px;height:64px;position:relative;display:grid;place-items:center;background:#1d1f22;font-size:24px}.ath img{width:64px;height:64px;object-fit:cover}.ath .ok{position:absolute;left:0;top:0;background:var(--blood);font-size:11px;padding:0 4px;font-weight:700}
+.arow b{display:block}.arow small{display:block;color:var(--mute);font-size:14px}.abtn{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.abtn button,.abtn .btn{font-size:15px;padding:6px 12px;min-height:38px}
+.btn{font-weight:700;color:var(--bone);background:rgba(255,255,255,.06);border:1px solid rgba(235,229,214,.35);display:inline-flex;align-items:center;cursor:pointer}.btn:hover{background:rgba(255,255,255,.14)}
+@media(max-width:640px){.arow{grid-template-columns:48px minmax(0,1fr)}.abtn{grid-column:1/-1;justify-content:flex-start}.ath,.ath img{width:48px;height:48px}}
+.mapwrap{background:var(--panel);border:1px solid var(--line);padding:18px;width:min(680px,100%)}#mapc{width:min(100%,calc(100vh - 150px));height:auto;display:block;margin:auto}
+#clock{position:absolute;right:16px;top:12px;text-align:right;text-shadow:0 1px 3px #000}
+#clock .d{font-family:'Black Ops One',sans-serif;font-size:30px;line-height:1}
+#clock .t{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+#clock .w{font-size:16px;font-weight:600;color:#e7a3a3;max-width:240px;margin-left:auto}
+#clock .w.now{color:#fff;background:var(--blood);padding:2px 8px;display:inline-block}
+#log{position:absolute;left:16px;top:12px;display:grid;gap:4px;max-width:min(440px,60vw)}
+#log div{background:var(--panel);border-left:3px solid var(--bone);padding:3px 10px;font-weight:600;font-size:16px;transition:opacity .6s}
+#log div.r{border-color:var(--blood)}#log div.g{border-color:#8fbf5a}
+#hotbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;background:var(--panel);border:1px solid var(--line)}
+.slot{width:52px;height:52px;position:relative;background:rgba(255,255,255,.05);border:2px solid transparent;display:grid;place-items:center}
+.slot.sel{border-color:var(--bone);background:rgba(255,255,255,.12)}
+.slot img{width:38px;height:38px;image-rendering:pixelated;pointer-events:none}
+.slot span{position:absolute;right:3px;bottom:0;font-weight:700;font-size:15px;text-shadow:0 1px 2px #000,0 0 3px #000}
+.slot em{position:absolute;left:4px;top:0;font-size:12px;opacity:.45;font-style:normal}
+#itemName{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);font-weight:700;font-size:19px;text-shadow:0 1px 3px #000;transition:opacity .4s;white-space:nowrap}
+#hint{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:var(--panel);padding:6px 14px;border:1px solid var(--line);font-weight:600}
+#hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,20,20,.75));opacity:0;transition:opacity .35s}
+#bloodv{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(110,0,0,.45));opacity:0;transition:opacity 3s}
+.screen{position:fixed;inset:0;display:flex;align-items:flex-start;padding:clamp(20px,5vw,72px);background:linear-gradient(90deg,rgba(8,9,10,.92) 0%,rgba(8,9,10,.6) 48%,rgba(8,9,10,.05) 100%);overflow:auto}
+.screen.center{justify-content:center;background:rgba(8,9,10,.72)}
+.col{width:min(520px,100%);display:grid;gap:16px;margin-block:auto}
+h1{font-family:'Black Ops One',sans-serif;font-weight:400;font-size:clamp(56px,9vw,104px);line-height:.92;margin:0;letter-spacing:.01em;text-shadow:0 4px 0 rgba(0,0,0,.4)}
+h1 small{display:block;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:clamp(22px,2.6vw,30px);color:var(--blood);letter-spacing:.02em;margin-top:8px}
+h2{font-family:'Black Ops One',sans-serif;font-weight:400;font-size:34px;line-height:1.05;margin:0}
+p{margin:0}.lead{font-size:19px;color:var(--mute);max-width:46ch}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+button{font:inherit;font-weight:700;font-size:19px;color:var(--bone);background:rgba(255,255,255,.06);border:1px solid rgba(235,229,214,.35);padding:10px 22px;min-height:46px;cursor:pointer;letter-spacing:.02em}
+button:hover{background:rgba(255,255,255,.14)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--bone);outline-offset:2px}
+button.main{background:var(--blood);border-color:var(--blood);color:#fff}
+button.main:hover{background:#dd2f36}
+button:disabled{opacity:.35;cursor:default;background:transparent}
+.opts{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;color:var(--mute)}
+.opts label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+select{font:inherit;font-size:16px;color:var(--bone);background:#1d1f22;border:1px solid var(--line);padding:6px 8px;min-height:40px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;font-size:16px;color:var(--mute);border-top:1px solid var(--line);padding-top:14px}
+.keys b{color:var(--bone);font-weight:700;white-space:nowrap}
+.note{font-size:15px;color:var(--mute)}
+#inv .wrap{width:min(1060px,100%);margin:auto;display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;background:var(--panel);border:1px solid var(--line);padding:24px}
+#bag{display:grid;grid-template-columns:repeat(9,52px);gap:4px}
+#bag .sep{grid-column:1/-1;height:8px}
+#bag .slot{cursor:pointer;pointer-events:auto}
+#bag .slot:hover{background:rgba(255,255,255,.14)}
+#tip{min-height:48px;margin-top:12px;color:var(--mute);font-size:16px;max-width:490px}
+#tip b{color:var(--bone)}
+#recipes{display:grid;gap:6px;max-height:min(62vh,560px);overflow:auto;padding-right:6px}
+.rec{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:6px 8px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+.rec img{width:36px;height:36px;image-rendering:pixelated}
+.rec b{display:block;font-size:18px}
+.rec small{display:block;color:var(--mute);font-size:15px}
+.rec small i{font-style:normal;color:#ff7b7b}
+.rec button{font-size:16px;padding:6px 14px;min-height:40px}
+.rec.ok{border-color:rgba(235,229,214,.35)}
+.invhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}
+.invhead span{color:var(--mute);font-size:15px}
+#hand{position:fixed;width:42px;height:42px;pointer-events:none;z-index:9;display:grid;place-items:center}
+#hand img{width:38px;height:38px;image-rendering:pixelated}
+#hand span{position:absolute;right:0;bottom:-2px;font-weight:700;text-shadow:0 1px 2px #000}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#0b0c0e;font-family:'Black Ops One',sans-serif;font-size:26px;z-index:20}
+.big{font-family:'Black Ops One',sans-serif;font-size:clamp(44px,7vw,80px);line-height:1;color:var(--blood)}
+@media (max-width:900px){#inv .wrap{grid-template-columns:minmax(0,1fr)}#bag{grid-template-columns:repeat(9,minmax(0,1fr))}#bag .slot{width:auto;aspect-ratio:1;height:auto}}
+@media (max-width:640px){.slot{width:36px;height:36px}.slot img{width:26px;height:26px}#stats{width:46vw}.bar{grid-template-columns:44px 1fr 26px;font-size:13px}#itemName{bottom:62px}.screen{background:rgba(8,9,10,.82)}}
+@media (prefers-reduced-motion:reduce){#hurt,#bloodv,.bar i b{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<div id="bloodv"></div>
+<div class="hud" id="hud" hidden>
+  <div id="cross"></div>
+  <svg id="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/></svg>
+  <div id="compass"><div class="strip"></div></div>
+  <div id="target"></div>
+  <div id="sick" hidden>Nevolnost</div>
+  <div id="log"></div>
+  <div id="clock"><div class="d" id="dayN">Den 1</div><div class="t"><span id="timeN">07:00</span> · <span id="weatherN">Jasno</span></div><div class="w" id="warn"></div></div>
+  <div id="stats">
+    <div class="bar" id="sHp" style="--c:#c8242b"><span>Zdraví</span><i><b></b></i><em>100</em></div>
+    <div class="bar" id="sSt" style="--c:#d9c25a"><span>Výdrž</span><i><b></b></i><em>100</em></div>
+    <div class="bar" id="sFood" style="--c:#c9833f"><span>Jídlo</span><i><b></b></i><em>100</em></div>
+    <div class="bar" id="sWater" style="--c:#4f92d6"><span>Voda</span><i><b></b></i><em>100</em></div>
+    <div class="xp"><i><b id="xpb"></b></i><span id="xpl">Úroveň 1</span></div>
+  </div>
+  <div id="itemName"></div>
+  <div id="hotbar"></div>
+  <div id="hint" hidden>Klikni do hry pro ovládání myší</div>
+</div>
+<div id="hurt"></div>
+
+<div class="screen" id="menu" hidden>
+  <div class="col">
+    <h1>PUSTINA<small>Přežij sedm nocí</small></h1>
+    <p class="lead">Opuštěné městečko, lesy a jezera. Ve dne vykrádej domy, kácej a stav. V noci se mrtví dají do běhu a každou sedmou noc vyjde krvavý měsíc – horda půjde přímo po tobě a prokouše se i zdí.</p>
+    <div class="btns">
+      <button class="main" id="bCont" hidden>Pokračovat</button>
+      <button id="bNew" class="main">Nová hra</button>
+      <button id="bAssets">Vlastní textury a zvuky</button>
+    </div>
+    <div class="opts">
+      <label>Délka dne <select id="oDay"><option value="300">5 minut</option><option value="600" selected>10 minut</option><option value="1200">20 minut</option></select></label>
+      <label><input type="checkbox" id="oShadow" checked> Stíny</label>
+      <label><input type="checkbox" id="oPost" checked> Filmový obraz</label>
+      <label><input type="checkbox" id="oTest"> Testovací režim (krvavý měsíc každou noc, startovní výbava)</label>
+    </div>
+    <div class="keys">
+      <b>W A S D</b><span>pohyb, Shift sprint, mezerník skok/plavání</span>
+      <b>Myš</b><span>rozhlížení (šipky také fungují)</span>
+      <b>Levé tlačítko</b><span>udeřit, kácet, těžit, kopat · luk: natáhnout a pustit</span>
+      <b>Pravé tlačítko</b><span>postavit blok, sníst, vypít, obvázat · luk: mířit</span>
+      <b>1–9, kolečko</b><span>výběr na opasku</span>
+      <b>E</b><span>prohledat, otevřít dveře · jinak batoh</span>
+      <b>Tab</b><span>batoh, výroba a dovednosti</span>
+      <b>L / M</b><span>baterka / mapa</span>
+      <b>F</b><span>napít se z vody / nabrat ji do sklenice</span>
+      <b>C</b><span>plížení</span>
+      <b>Esc</b><span>pauza</span>
+    </div>
+    <p class="note" id="mnote">Hra potřebuje klávesnici a myš. Ukládá se automaticky do tohoto prohlížeče.</p>
+  </div>
+</div>
+
+<div class="screen center" id="pause" hidden>
+  <div class="col" style="text-align:center;justify-items:center">
+    <h2>Pauza</h2>
+    <div class="btns" style="justify-content:center">
+      <button class="main" id="bResume">Pokračovat</button>
+      <button id="bSave">Uložit</button>
+      <button id="bMenu">Hlavní menu</button>
+    </div>
+    <p class="note" id="pnote"></p>
+  </div>
+</div>
+
+<div class="screen center" id="dead" hidden>
+  <div class="col" style="text-align:center;justify-items:center">
+    <div class="big">Zemřel jsi</div>
+    <p class="lead" id="deadTxt"></p>
+    <button class="main" id="bRespawn">Oživit u startu</button>
+  </div>
+</div>
+
+<div class="screen center" id="inv" hidden>
+  <div class="wrap">
+    <section>
+      <div class="invhead"><h2>Batoh</h2><span>dolní řada = opasek</span></div>
+      <div id="bag"></div>
+      <p id="tip">Klikni na předmět a pak na jiné pole. Shift + klik přesune mezi batohem a opaskem.</p>
+      <div id="perks"></div>
+    </section>
+    <section>
+      <div class="invhead"><h2>Výroba</h2><span>Shift + Vyrobit = 5×</span></div>
+      <div id="recipes"></div>
+    </section>
+  </div>
+</div>
+<div class="screen center" id="assets" hidden><div class="mapwrap awrap"><div class="invhead"><h2>Vlastní textury a zvuky</h2><span>uloží se v tomto prohlížeči</span></div>
+ <p class="note">Zkopíruj prompt, vlož ho do Gemini (nebo jiného generátoru obrázků) a výsledný obrázek sem nahraj. Hra z něj sama dopočítá reliéf. Zvuky nahraj jako MP3, OGG nebo WAV.</p>
+ <div id="alist"></div><p class="note" id="anote"></p>
+ <div class="btns"><button class="main" id="bAssetsApply">Použít a restartovat</button><button id="bAssetsBack">Zpět</button></div></div></div>
+<div class="screen center" id="map" hidden><div class="mapwrap"><div class="invhead"><h2>Mapa</h2><span>M nebo Esc zavře</span></div><canvas id="mapc" width="640" height="640"></canvas></div></div>
+<div id="hand" hidden></div>
+<div id="loading">Generuji pustinu…</div>
+

@@ -1,0 +1,4 @@
+node_modules/
+nanobanana-output/
+tools/out/
+.env
