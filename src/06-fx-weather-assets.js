@@ -101,7 +101,9 @@ async function loadFolder(){if(location.protocol==='file:')return;const ft=(u)=>
   ...SSLOTS.map(async([k])=>{for(const ext of['mp3','ogg','wav']){const b=await ft(`assets/sounds/${k}.${ext}`);if(b&&b.size>100&&!/html/.test(b.type)){CUSTOM.snd[k]=b;break}}})])}
 async function loadCustom(){try{await loadFolder()}catch(e){}try{const all=await Promise.race([idbAll(),new Promise((_,rej)=>setTimeout(()=>rej('t'),2500))]);
  for(const k in all){const v=all[k];if(k.startsWith('t:')){try{const bm=await createImageBitmap(v);const c=mkCanvas(512),g=c.getContext('2d');g.drawImage(bm,0,0,512,512);CUSTOM.tex[k.slice(2)]=c}catch(e){}}else if(k.startsWith('s:'))CUSTOM.snd[k.slice(2)]=v}}catch(e){}}
-function applyCustomTex(){for(const k in CUSTOM.tex)TEXC[k]=CUSTOM.tex[k]}
+// Volá se PŘED genTextures(): vlastní textura „zamkne" svůj slot, takže procedurální generátor ji nepřepíše
+// a odvozené textury (dveře a kostra z prken, skříňka z podlahy) vzniknou už z vlastního obrázku.
+function applyCustomTex(){for(const k in CUSTOM.tex){const c=CUSTOM.tex[k];Object.defineProperty(TEXC,k,{get:()=>c,set(){},enumerable:true,configurable:true})}}
 async function decodeCustomSnd(){if(!AC)return;for(const k in CUSTOM.snd){if(CUSTOM.buf[k])continue;try{CUSTOM.buf[k]=await AC.decodeAudioData(await CUSTOM.snd[k].arrayBuffer())}catch(e){}}startLoops()}
 function playBuf(k,vol=1,rate=1){const b=CUSTOM.buf[k];if(!b||!AC)return false;const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;s.playbackRate.value=rate;g.gain.value=vol;s.connect(g);g.connect(AC.destination);s.start();return true}
 const loops={};

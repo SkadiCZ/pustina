@@ -258,5 +258,5 @@ function updFlames(t){
 /* mraky a baterka */
 let clouds=null;const flash=new THREE.SpotLight(0xfff4e0,0,38,.42,.45,1.6);flash.position.set(.15,-.1,0);camera.add(flash);flash.target.position.set(0,0,-10);camera.add(flash.target);
 function makeClouds(){const t=mkTex(TEXC.cloud,3,false);clouds=new THREE.Mesh(new THREE.PlaneGeometry(1400,1400),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,fog:false,opacity:.75}));clouds.rotation.x=Math.PI/2;clouds.position.y=150;clouds.renderOrder=-5;scene.add(clouds)}
-function initGfx(){genTextures();applyCustomTex();genIcons();makeTerrainMat();makeWater();buildMiscGeos();makeClouds();
+function initGfx(){applyCustomTex();genTextures();genIcons();makeTerrainMat();makeWater();buildMiscGeos();makeClouds();
  flameMat=new THREE.MeshBasicMaterial({map:mkTex(TEXC.fire,1),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});flameMat.map.wrapS=flameMat.map.wrapT=THREE.ClampToEdgeWrapping}
