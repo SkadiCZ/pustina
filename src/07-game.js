@@ -242,7 +242,10 @@ function toggleInv(){invOpen=!invOpen;$('#inv').hidden=!invOpen;$('#cross').hidd
 const densMods=new Map(),blkMods=new Map(),removedObjs=new Set(),removedTufts=new Set();
 /* ================= běh (jeden život) a žebříček ================= */
 const RANKED_DAY=480,API='api/';
-let run={id:null,ranked:false,nights:0,heads:0,moons:0,over:false};
+let run={id:null,ranked:false,nights:0,heads:0,moons:0,over:false,play:0},beatT=30;
+// průběžné hlášení na server (odehraný čas a stav) – server podle něj ověřuje výsledek, viz server/server.js advance()
+const runState=()=>({id:run.id,play:Math.round((run.play||0)*10)/10,nights:run.nights,kills,heads:run.heads,moons:run.moons});
+function updRun(dt){if(!run.ranked||run.over)return;run.play=(run.play||0)+dt;beatT-=dt;if(beatT<=0&&run.id){beatT=30;api('beat',runState()).catch(()=>{})}}
 const runScore=()=>run.nights*1000+run.moons*3000+kills*10+run.heads*5;
 const fmt=n=>Math.round(n).toLocaleString('cs-CZ');
 const nocí=n=>n===1?'noc':n>=2&&n<=4?'noci':'nocí';
@@ -262,7 +265,7 @@ function die(){if(state==='dead')return;state='dead';run.over=true;mouseL=mouseR
  if(!run.ranked){t.textContent='Trénink se do žebříčku nepočítá.';return}
  if(!run.id){t.textContent='Žebříček nebyl dostupný, výsledek se nezapíše.';return}
  t.textContent='Zapisuji výsledek do žebříčku…';
- api('score',{id:run.id,name:getName(),nights:run.nights,kills,heads:run.heads,moons:run.moons,level:lvl}).then(j=>{t.textContent=j.rank&&j.rank<=10?`Jsi ${j.rank}. nejlepší přeživší ze všech!`:j.rank?`Umístil ses na ${fmt(j.rank)}. místě z ${fmt(j.total)}.`:'Výsledek zapsán.';renderTop(j.top,j.rank)})
+ api('score',{...runState(),name:getName(),level:lvl}).then(j=>{t.textContent=j.rank&&j.rank<=10?`Jsi ${j.rank}. nejlepší přeživší ze všech!`:j.rank?`Umístil ses na ${fmt(j.rank)}. místě z ${fmt(j.total)}.`:'Výsledek zapsán.';renderTop(j.top,j.rank)})
   .catch(e=>{t.textContent='Výsledek se nepodařilo zapsat: '+e.message})}
 function startPlay(){state='play';invOpen=false;$('#inv').hidden=true;$('#cross').hidden=false;$('#menu').hidden=$('#pause').hidden=true;$('#hud').hidden=false;heldId=-1;invDirty=true;initAudio();lock();canvas.focus()}
 function pause(){if(state!=='play')return;state='pause';mouseL=mouseR=false;aiming=false;$('#pause').hidden=false;$('#pnote').textContent=save()?'Hra je uložená.':''}
@@ -278,12 +281,12 @@ function buildWorld(s,sv){
  genWorld(s);densMods.clear();blkMods.clear();removedObjs.clear();removedTufts.clear();looted.clear();explored.fill(0);mapBase=null;for(const[k,g]of doorMeshes){scene.remove(g)}doorMeshes.clear();
  if(sv){if(sv.dr){doors.clear();for(const[k,r,o]of sv.dr)doors.set(k,{rot:r,open:!!o})}if(sv.lo)for(const k of sv.lo)looted.add(k);if(sv.ex)for(const i of sv.ex)explored[i]=1}
  if(sv){for(let i=0;i<sv.dm.length;i+=3){dens[sv.dm[i]]=sv.dm[i+1];gmat[sv.dm[i]]=sv.dm[i+2];densMods.set(sv.dm[i],[sv.dm[i+1],sv.dm[i+2]])}for(let i=0;i<sv.bm.length;i+=2){blk[sv.bm[i]]=sv.bm[i+1];blkMods.set(sv.bm[i],sv.bm[i+1])}}
- fires.clear();for(let i=0;i<blk.length;i++)if(blk[i]===FIRE)fires.add(i);
+ fires.clear();for(let i=0;i<blk.length;i++)if(blk[i]===FIRE)fires.add(i);navReset();
  buildAllTerrain();indexBlocks();buildObjGeos();
  if(sv){for(const id of sv.ro)if(objs[id])hideObj(objs[id]);for(const i of sv.rt)if(tufts[i]){tufts[i].alive=false;removedTufts.add(i);tmpM.makeScale(0,0,0);OBJM.tu.setMatrixAt(i,tmpM)}OBJM.tu.instanceMatrix.needsUpdate=true}
 }
 function newGame(){
- testMode=$('#oTest').checked;dayLen=testMode?300:RANKED_DAY;run={id:null,ranked:!testMode,nights:0,heads:0,moons:0,over:false};
+ testMode=$('#oTest').checked;dayLen=testMode?300:RANKED_DAY;run={id:null,ranked:!testMode,nights:0,heads:0,moons:0,over:false,play:0};beatT=30;
  if(run.ranked)api('run',{}).then(j=>{run.id=j.id;save()}).catch(()=>{msg('Žebříček je nedostupný – tahle hra se do něj nezapíše.','r')});
  if(worldUsed||!fresh){$('#loading').hidden=false;$('#loading').textContent='Generuji novou pustinu…'}
  setTimeout(()=>{
@@ -344,7 +347,7 @@ function update(dt){
  updAnimals(dt);exploreT-=dt;if(exploreT<=0){exploreT=1;explore();if(mapOpen)drawMap()}
  animT-=dt;if(animT<=0){animT=6;if(animals.filter(a=>!a.dead).length<(isNight()?2:5))spawnAnimal()}
  updZombies(dt);updSpawns(dt);updArrows(dt);updAmbience(dt);updWeather(dt);updLoops();
- saveT-=dt;if(saveT<=0){saveT=30;save()}
+ updRun(dt);saveT-=dt;if(saveT<=0){saveT=30;save()}
  return moving;
 }
 function frame(now){
@@ -371,6 +374,10 @@ setTimeout(async()=>{
   $('#loading').hidden=true;state='menu';showMenu();
   if(matchMedia('(pointer:coarse)').matches)$('#mnote').textContent='Vypadá to na dotykové zařízení – hra potřebuje klávesnici a myš.';
   requestAnimationFrame(frame);
-  if(location.hash==='#dev')window.dev={setTime:v=>{time=v},spawn:(k,d)=>{for(let i=0;i<30;i++)if(spawnZombie(k||'walker',d||5,(d||5)+2))return true;return false},P,zombies,get state(){return state},sel:i=>{sel=i;invDirty=true},bodyHit,solidAt,groundAt,move,renderer,scene,camera,pick,update,interact,toggleMap,addItem,doors,BSET,animals,spawnAnimal,setFlash:v=>{flashOn=v},looted,blockDmg,setBlock,targetInfo,cellFloor,setWeather,weather,bloodDecal};
+  if(location.hash==='#dev')window.dev={setTime:v=>{time=v},spawn:(k,d)=>{for(let i=0;i<30;i++)if(spawnZombie(k||'walker',d||5,(d||5)+2))return true;return false},P,zombies,get state(){return state},sel:i=>{sel=i;invDirty=true},bodyHit,solidAt,groundAt,move,renderer,scene,camera,pick,update,interact,toggleMap,addItem,doors,BSET,animals,spawnAnimal,setFlash:v=>{flashOn=v},looted,blockDmg,setBlock,targetInfo,cellFloor,setWeather,weather,bloodDecal,
+   B,BLK,objs,get town(){return town},nav,navBuild,navDir,updZombies,
+   spawnAt:(k,x,z)=>{const y=topSurface(x,z);if(y<0)return null;const zz=new Zombie(x,y+.02,z,k||'walker');zombies.push(zz);return zz},
+   lookAt:(x,z,y)=>{P.yaw=Math.atan2(-(x-P.pos.x),-(z-P.pos.z));P.pitch=y===undefined?-.05:Math.atan2(y-P.pos.y-1.62,Math.hypot(x-P.pos.x,z-P.pos.z))},
+   tick:s=>{for(let t=0;t<s&&state==='play';t+=.05)update(.05)}};
  }catch(e){$('#loading').textContent='Chyba při startu: '+e.message;throw e}
 },40);

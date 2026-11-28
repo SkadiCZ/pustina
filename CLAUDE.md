@@ -11,12 +11,15 @@
 - Žádné bundlery ani npm závislosti pro hru samotnou. Textury a zvuky jsou procedurální; volitelně se přepíšou
   soubory z `assets/textures/<slot>.png|jpg|webp` a `assets/sounds/<slot>.mp3|ogg|wav` (načítá se jen přes HTTP, ne z file://).
 - Spuštění: `npm start` → http://localhost:8080. Ladicí háček: `http://localhost:8080/#dev` zpřístupní `window.dev`
-  (setTime, spawn, setWeather, P, zombies, animals, setBlock, pick, …).
+  (setTime, spawn, spawnAt, lookAt, tick, setWeather, P, zombies, animals, setBlock, nav, navBuild, pick, …).
+  `dev.tick(s)` posune simulaci o `s` herních sekund bez vykreslování – v headless testu hra jinak skoro stojí.
 
 ## Princip hry a žebříček
 - Jeden život, žádné oživení. Cílem je přežít co nejvíc nocí; obtížnost roste s každým dnem (`04-entities.js`: počty, HP, rychlost, podíl zuřivých, horda).
 - Skóre = noci × 1000 + krvavé měsíce × 3000 + zabití × 10 + headshoty × 5. Vzorec je ve hře (`runScore`) i na serveru – měň oba.
-- Žebříček: `server/server.js` (`/api/top`, `/api/run`, `/api/score`), kontroluje délku hry vůči `DAY_LEN` (480 s = `RANKED_DAY` v `07-game.js`).
+- Žebříček: `server/server.js` (`/api/top`, `/api/run`, `/api/beat`, `/api/score`), `DAY_LEN` = 480 s = `RANKED_DAY` v `07-game.js`.
+  Hra každých 30 s posílá `/api/beat` (odehraný čas, noci, zabití). Server připíše nejvýš skutečně uplynulý čas (max. 180 s na hlášení)
+  a výsledek odmítne, když noci nebo zabití neodpovídají odehranému času (`advance()`). Plná ochrana to není – klient je pořád autorita.
 - Trénink (testovací režim) se do žebříčku nepočítá.
 
 ## Mapa modulů
@@ -25,10 +28,10 @@
 | `01-util-textures.js` | šum (Perlin, fbm), generátor procedurálních textur do `TEXC` |
 | `02-defs-world.js` | `BLK` (bloky), `IT` (předměty), `RECIPES`, `UPG` (vylepšování kladivem), `LOOT`, ikony, `genWorld()` – terén jako hustotní pole, město, domy, chatky, příroda |
 | `03-render.js` | renderer, obloha, terén přes **surface nets** s triplanar shaderem, instancované bloky, stromy/keře/balvany/tráva, dveře, praskliny, světla ohňů, baterka, mraky |
-| `04-entities.js` | fyzika postav (`move`, `groundAt`, `solidAt`), zombíci (model z kloubů, AI, kousání bloků), šípy, částice, ruka a nástroje ve výhledu |
+| `04-entities.js` | fyzika postav (`move`, `groundAt`, `solidAt`), zombíci (model z kloubů, AI, kousání bloků, navigace `nav*` – Dijkstra kolem hráče, cena = čas chůze + prokousání bloků), šípy, částice, ruka a nástroje ve výhledu |
 | `05-animals-xp-map.js` | jeleni a králíci, XP/úrovně/dovednosti (`perks`), mapa s odhalováním, okolní zvuky a kroky |
 | `06-fx-weather-assets.js` | PBR materiály s normálovými mapami (`std()`), post-processing (barvy, vinětace, zrnění), počasí, krev, vlastní textury a zvuky (IndexedDB + složka `assets/`) |
-| `07-game.js` | syntetické zvuky `sfx()`, inventář a výroba, interakce (E), kladivo, čas a obloha, HUD, ovládání, ukládání (`localStorage`, klíč `pustina-save-v3`), hlavní smyčka |
+| `07-game.js` | syntetické zvuky `sfx()`, inventář a výroba, interakce (E), kladivo, čas a obloha, HUD, ovládání, ukládání (`localStorage`, klíč `pustina-save-v4`), hlavní smyčka |
 
 Při změně generátoru světa nebo formátu uložení zvyš klíč uložení (`SAVE_KEY`), jinak se staré hry rozbijí.
 

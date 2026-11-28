@@ -8,12 +8,18 @@ const PORT = +process.env.PORT || 8091;
 const DATA = process.env.DATA_DIR || path.join(__dirname, '..', '..', 'pustina-data');
 const DAY_LEN = +process.env.DAY_LEN || 480;               // délka herního dne v sekundách – musí odpovídat RANKED_DAY v 07-game.js
 const MAX_RUNS_PER_HOUR = 40;      // ochrana proti spamu z jedné IP
+const BEAT_MIN = process.env.BEAT_MIN_MS !== undefined ? +process.env.BEAT_MIN_MS : 10000;          // nejkratší rozestup průběžných hlášení jedné hry (ms)
+const BEAT_CAP = 180;              // max. připsaný čas za jedno hlášení (s) – delší výpadek se nezapočítá
+const KILL_RATE = 1.5;             // max. zabití za sekundu odehraného času (+ rezerva KILL_SLACK)
+const KILL_SLACK = 30;
 fs.mkdirSync(DATA, { recursive: true });
 
 function load(name, def) { try { return JSON.parse(fs.readFileSync(path.join(DATA, name), 'utf8')); } catch (e) { return def; } }
 function store(name, obj) { const f = path.join(DATA, name), tmp = f + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(obj)); fs.renameSync(tmp, f); }
 let scores = load('scores.json', []);          // [{name,nights,score,kills,heads,moons,level,date}]
-let runs = load('runs.json', {});              // id -> {start, ip, done}
+let runs = load('runs.json', {});              // id -> {start, ip, done, st:{play,credit,at,nights,kills,heads,moons}, flag}
+let runsDirty = false;
+setInterval(() => { if (runsDirty) { runsDirty = false; store('runs.json', runs); } }, 15000).unref();
 const ipLog = new Map();                       // ip -> [timestamps]
 
 const rankSort = (a, b) => b.nights - a.nights || b.score - a.score || a.date - b.date;
@@ -24,6 +30,26 @@ function cleanName(n) {
 }
 function ipOf(req) { return String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(); }
 function pruneRuns() { const lim = Date.now() - 14 * 864e5; for (const id in runs) if (runs[id].start < lim) delete runs[id]; }
+
+// Ověření průběhu hry. Klient každých ~30 s hlásí odehraný čas a stav. Server připíše nejvýš tolik času, kolik
+// skutečně uplynulo od minulého hlášení (a nejvýš BEAT_CAP), takže noci nejde „napočítat" čekáním se zavřenou hrou
+// ani jedním velkým skokem. Zabití a noci nesmí klesat ani růst rychleji, než dovoluje odehraný čas.
+function nums(b) {
+  const f = v => Math.floor(+v);
+  return { play: +b.play, nights: f(b.nights), kills: f(b.kills) || 0, heads: f(b.heads) || 0, moons: f(b.moons) || 0 };
+}
+function advance(run, b, now) {
+  const st = run.st || (run.st = { play: 0, credit: 0, at: run.start, nights: 0, kills: 0, heads: 0, moons: 0 });
+  const v = nums(b);
+  if (!(v.play >= 0 && v.nights >= 0 && v.kills >= 0 && v.heads >= 0 && v.moons >= 0)) return 'Neplatná data.';
+  const add = Math.max(0, Math.min(v.play - st.play, (now - st.at) / 1000, BEAT_CAP));
+  const credit = st.credit + add;
+  if (v.nights < st.nights || v.kills < st.kills || v.heads < st.heads || v.moons < st.moons) return 'Hodnoty klesly.';
+  if (v.kills - st.kills > KILL_SLACK + add * KILL_RATE) return 'Příliš mnoho zabití za odehraný čas.';
+  if (v.nights > 0 && v.nights * DAY_LEN * 0.85 > credit + Math.min(60, DAY_LEN * 0.1)) return 'Noci neodpovídají odehranému času.';
+  Object.assign(st, { play: Math.max(st.play, v.play), credit, at: now, nights: v.nights, kills: v.kills, heads: v.heads, moons: v.moons });
+  return null;
+}
 
 function send(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); }
 function body(req) {
@@ -44,6 +70,16 @@ http.createServer(async (req, res) => {
       return send(res, 200, { id, dayLen: DAY_LEN });
     }
 
+    if (req.method === 'POST' && url === '/beat') {          // průběžné hlášení během hry
+      const b = await body(req), run = runs[b.id], now = Date.now();
+      if (!run || run.done) return send(res, 400, { error: 'Neznámá hra.' });
+      if (run.st && now - run.st.at < BEAT_MIN) return send(res, 429, { error: 'Příliš časté hlášení.' });
+      const err = advance(run, b, now);
+      if (err && !run.flag) run.flag = err;
+      runsDirty = true;
+      return send(res, 200, { ok: true });
+    }
+
     if (req.method === 'POST' && url === '/score') {         // konec běhu – zápis výsledku
       const b = await body(req), run = runs[b.id];
       if (!run) return send(res, 400, { error: 'Neznámá hra.' });
@@ -55,6 +91,9 @@ http.createServer(async (req, res) => {
       // přežít N nocí trvá aspoň N herních dní reálného času (s rezervou 15 %)
       const elapsed = (Date.now() - run.start) / 1000;
       if (nights > 0 && elapsed < nights * DAY_LEN * 0.85) return send(res, 400, { error: 'Výsledek neodpovídá délce hry.' });
+      if (run.flag) return send(res, 400, { error: 'Výsledek neodpovídá průběhu hry (' + run.flag + ')' });
+      const err = advance(run, b, Date.now());
+      if (err) { run.flag = err; runsDirty = true; return send(res, 400, { error: 'Výsledek neodpovídá průběhu hry (' + err + ')' }); }
       const score = nights * 1000 + moons * 3000 + kills * 10 + heads * 5;   // stejný vzorec jako ve hře
       run.done = true; store('runs.json', runs);
       const entry = { name, nights, score, kills, heads, moons, level, date: Date.now() };

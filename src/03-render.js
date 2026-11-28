@@ -91,7 +91,7 @@ function buildTerrain(cx,cz){
  g.setAttribute('aMat',new THREE.Float32BufferAttribute(M,4));g.setAttribute('aRoad',new THREE.Float32BufferAttribute(R,1));g.setIndex(I);g.computeBoundingSphere();
  let m=tChunks[cx*WC+cz];if(!m){m=new THREE.Mesh(g,terrainMat);m.castShadow=m.receiveShadow=true;scene.add(m);tChunks[cx*WC+cz]=m}else{m.geometry.dispose();m.geometry=g}
 }
-function markTerrain(x,z){for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const cx=Math.floor((x+dx)/CS),cz=Math.floor((z+dz)/CS);if(cx>=0&&cz>=0&&cx<WC&&cz<WC)tDirty.add(cx*WC+cz)}}
+function markTerrain(x,z){navInvalidate(x,z);for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const cx=Math.floor((x+dx)/CS),cz=Math.floor((z+dz)/CS);if(cx>=0&&cz>=0&&cx<WC&&cz<WC)tDirty.add(cx*WC+cz)}}
 function buildAllTerrain(){for(let cx=0;cx<WC;cx++)for(let cz=0;cz<WC;cz++)buildTerrain(cx,cz);tDirty.clear()}
 
 /* voda */
@@ -142,7 +142,7 @@ function updDoors(dt){
 const fires=new Set();
 const torches=new Set();let crackDirty=true;
 function setBlock(x,y,z,t,meta){
- if(x<0||z<0||x>=WX||z>=WZ||y<1||y>=WH)return;const i=bi(x,y,z),old=blk[i];if(old===t)return;
+ if(x<0||z<0||x>=WX||z>=WZ||y<1||y>=WH)return;const i=bi(x,y,z),old=blk[i];if(old===t)return;navInvalidate(x,z);
  if(old){BSET[old].delete(i);bDirty.add(old);fires.delete(i);torches.delete(i);if(old===DOOR){doors.delete(i);doorDirty=true;if(B(x,y+1,z)===DOORT)setBlock(x,y+1,z,0)}if(old===DOORT&&B(x,y-1,z)===DOOR)setBlock(x,y-1,z,0)}
  blk[i]=t;blkMods.set(i,t);if(blockDmg.delete(i))crackDirty=true;
  if(t){blockMesh(t);BSET[t].add(i);bDirty.add(t);if(t===FIRE)fires.add(i);if(t===TORCH)torches.add(i);if(t===DOOR){doors.set(i,meta||{rot:0,open:false});doorDirty=true}}
@@ -179,7 +179,7 @@ function buildObjGeos(){
  const barkM=std('bark',{repeat:[2,3],bump:3.5});
  const mk=(geo,mat,n,cast=true)=>{const m=new THREE.InstancedMesh(geo,mat,Math.max(1,n));m.frustumCulled=false;m.castShadow=cast;m.receiveShadow=true;if(mat.userData.depth)m.customDepthMaterial=mat.userData.depth;scene.add(m);return m};
  const pines=objs.filter(o=>o.t==='pine'),oaks=objs.filter(o=>o.t==='oak'),bushes=objs.filter(o=>o.t==='bush'),rocks=objs.filter(o=>o.t==='rock'),irons=objs.filter(o=>o.t==='iron');
- for(const k in OBJM){const m=OBJM[k];if(m.isGroup){scene.remove(m)}else{scene.remove(m);m.dispose()}}
+ for(const k in OBJM){const m=OBJM[k];if(m.isGroup){scene.remove(m);if(m.userData.paint)m.userData.paint.dispose()}else{scene.remove(m);m.dispose()}}
  OBJM={pT:mk(trunkP,barkM,pines.length),pC:mk(pineCrown,addWind(foliageMat(TEXC.pine),.012),pines.length),oT:mk(trunkO,barkM,oaks.length),oC:mk(oakCrown,addWind(foliageMat(TEXC.leaf),.015),oaks.length),
   bu:mk(bushG,addWind(foliageMat(TEXC.bush),.04),bushes.length),ro:mk(rockG,std('rock',{bump:3}),rocks.length),ir:mk(rockG,std('ore',{bump:3}),irons.length),
   tu:mk(tuftG,addWind(foliageMat(TEXC.tuft),.18),tufts.length,false)};
@@ -193,14 +193,42 @@ function buildObjGeos(){
  place(irons,['ir'],(o,i)=>{tmpQ.setFromEuler(tmpE.set(o.x%1,o.z,o.x%2));tmpM.compose(tmpP.set(o.x,o.y,o.z),tmpQ,tmpS.set(o.r,o.r*.75,o.r*1.1));OBJM.ir.setMatrixAt(i,tmpM)});
  tufts.forEach((t,i)=>{tmpQ.setFromEuler(tmpE.set(0,t.rot,0));tmpM.compose(tmpP.set(t.x,t.y,t.z),tmpQ,tmpS.set(t.s,t.s*(.8+((t.x*3.1)%1)*.5),t.s));OBJM.tu.setMatrixAt(i,tmpM);OBJM.tu.setColorAt(i,col.setHSL(.2+((t.z*2.3)%1)*.07,.4,.5+((t.x*1.3)%1)*.2))});
  for(const k in OBJM){if(OBJM[k].instanceColor)OBJM[k].instanceColor.needsUpdate=true}
- // auta
- const rustT=mkTex(TEXC.rust,1);
- for(const o of objs.filter(o=>o.t==='car')){const g=new THREE.Group(),paint=new THREE.MeshStandardMaterial({map:rustT,normalMap:std('rust').normalMap,color:lin(o.col),roughness:.75,metalness:.25}),dark=new THREE.MeshLambertMaterial({color:0x101214}),glass=new THREE.MeshLambertMaterial({color:0x2a3438});
-  const body=new THREE.Mesh(new THREE.BoxGeometry(4.1,.75,1.8),paint);body.position.y=.62;const cab=new THREE.Mesh(new THREE.BoxGeometry(2.1,.6,1.6),paint);cab.position.set(-.25,1.28,0);
-  const win=new THREE.Mesh(new THREE.BoxGeometry(2.14,.42,1.5),glass);win.position.set(-.25,1.26,0);const hood=new THREE.Mesh(new THREE.BoxGeometry(.2,.3,1.6),dark);hood.position.set(2.05,.65,0);
-  g.add(body,cab,win,hood);for(const[wx,wz]of[[1.3,.85],[1.3,-.85],[-1.35,.85],[-1.35,-.85]]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.26,12),dark);w.rotation.x=Math.PI/2;w.position.set(wx,.3,wz);w.rotation.z=(wx+wz)*.3;g.add(w)}
-  g.rotation.set(0,o.rot,(o.x%1-.5)*.08);g.position.set(o.x,o.y-.05,o.z);g.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true}});scene.add(g);o.mesh=g;OBJM['car'+o.id]=g}
+ // auta – vraky sedanů: profil karoserie s podběhy, okna (část rozbitých), nárazníky, světla; některým chybí kolo
+ const CG=carGeos(),rustT=mkTex(TEXC.rust,.5),rustN=std('rust').normalMap;
+ for(const o of objs.filter(o=>o.t==='car')){const r=rng(o.id*7919+13),g=new THREE.Group();
+  const paint=new THREE.MeshStandardMaterial({map:rustT,normalMap:rustN,color:lin(o.col).multiplyScalar(.75+r()*.35),roughness:.8,metalness:.3});g.userData.paint=paint;
+  const add=(geo,mat,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);g.add(m);return m};
+  add(CG.body,paint);for(const sd of[-1,1])for(const x of[-.3,.96])add(CG.seam,CG.dark,x,.68,sd*.902);
+  for(const w of CG.windows)add(w,r()<.45?CG.hole:CG.glass);
+  add(CG.bumper,CG.plastic,2.13,.42,0);add(CG.bumper,CG.plastic,-2.13,.42,0);add(CG.grille,CG.dark,2.14,.66,0);
+  for(const sd of[-1,1]){add(CG.lamp,r()<.3?CG.dark:CG.lampM,2.13,.7,sd*.6);add(CG.lamp,CG.tail,-2.14,.76,sd*.62);add(CG.mirror,paint,.88,1.02,sd*.95)}
+  const miss=r()<.35?r()*4|0:-1;let tx=0,tz=0;
+  [[1.32,.8],[1.32,-.8],[-1.36,.8],[-1.36,-.8]].forEach(([wx,wz],k)=>{if(k===miss){tx=wx;tz=wz;return}
+   const t=add(CG.tire,CG.rubber,wx,.32,wz),rim=add(CG.rim,CG.metal,wx,.32,wz+Math.sign(wz)*.006);if(r()<.25){t.scale.set(1,1,.82);t.position.y=.27;rim.position.y=.27}});
+  g.rotation.set(0,o.rot,0);const tilt=new THREE.Group();tilt.add(...g.children);g.add(tilt);
+  tilt.rotation.set(tz?-Math.sign(tz)*.07:0,0,tx?-Math.sign(tx)*.035:(o.x%1-.5)*.04);tilt.position.y=miss>=0?-.12:0;
+  g.position.set(o.x,o.y-.05,o.z);g.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true}});scene.add(g);o.mesh=g;OBJM['car'+o.id]=g}
 }
+let CARG=null;
+function carGeos(){if(CARG)return CARG;
+ const sh=new THREE.Shape();
+ sh.moveTo(-2.08,.34);sh.lineTo(-2.13,.66);sh.quadraticCurveTo(-2.12,.92,-1.88,.94);sh.lineTo(-1.34,.97);sh.lineTo(-.96,1.37);
+ sh.quadraticCurveTo(-.32,1.47,.34,1.42);sh.lineTo(1.02,.99);sh.quadraticCurveTo(1.62,.93,1.98,.86);sh.quadraticCurveTo(2.15,.82,2.13,.6);sh.lineTo(2.08,.34);
+ sh.lineTo(1.78,.34);sh.absarc(1.32,.32,.46,0,Math.PI,false);sh.lineTo(-.9,.34);sh.absarc(-1.36,.32,.46,0,Math.PI,false);sh.lineTo(-2.08,.34);
+ const body=new THREE.ExtrudeGeometry(sh,{depth:1.66,bevelEnabled:true,bevelThickness:.07,bevelSize:.06,bevelSegments:3,curveSegments:10});body.translate(0,0,-.83);
+ // šikmé sklo (čelní, zadní) leží na přímce profilu, odsazené o kousek ven
+ const pane=(x1,y1,x2,y2,hw)=>{const k=.07,ax=x1+(x2-x1)*k,ay=y1+(y2-y1)*k,bx=x2-(x2-x1)*k,by=y2-(y2-y1)*k,L=Math.hypot(bx-ax,by-ay),a=Math.atan2(by-ay,bx-ax);
+  const g=new THREE.PlaneGeometry(L,hw*2);g.rotateX(-Math.PI/2);g.rotateZ(a);g.translate((ax+bx)/2-Math.sin(a)*.014,(ay+by)/2+Math.cos(a)*.014,0);return g};
+ const side=(pts,z)=>{const s=new THREE.Shape();s.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)s.lineTo(pts[i],pts[i+1]);const g=new THREE.ShapeGeometry(s);g.translate(0,0,z);return g};
+ const RW=[-1.22,1.01,-.98,1.3,-.34,1.36,-.34,1.01],FW=[-.24,1.01,-.24,1.37,.32,1.37,.88,1.02];
+ const windows=[pane(.34,1.42,1.02,.99,.74),pane(-1.34,.97,-.96,1.37,.72),side(RW,.906),side(RW,-.906),side(FW,.906),side(FW,-.906)];
+ const tire=new THREE.CylinderGeometry(.36,.36,.24,18);tire.rotateX(Math.PI/2);const rim=new THREE.CylinderGeometry(.2,.21,.24,10);rim.rotateX(Math.PI/2);
+ const L=(c,o={})=>new THREE.MeshLambertMaterial({color:lin(c),...o});
+ CARG={body,windows,tire,rim,seam:new THREE.BoxGeometry(.022,.56,.012),bumper:new THREE.BoxGeometry(.14,.2,1.78),grille:new THREE.BoxGeometry(.04,.16,1.0),
+  lamp:new THREE.BoxGeometry(.05,.11,.28),mirror:new THREE.BoxGeometry(.1,.1,.12),
+  dark:L(0x0d0e10),hole:L(0x060708,{side:THREE.DoubleSide}),glass:new THREE.MeshStandardMaterial({color:lin(0x2c3a40),roughness:.15,metalness:.6,side:THREE.DoubleSide}),
+  plastic:L(0x1d1e20),rubber:L(0x141414),metal:new THREE.MeshStandardMaterial({color:lin(0x6a6c6e),roughness:.55,metalness:.7}),lampM:L(0xb8b8a8),tail:L(0x5a1410)};
+ return CARG}
 function hideObj(o){o.alive=false;removedObjs.add(o.id);if(o.mesh){scene.remove(o.mesh);return}tmpM.makeScale(0,0,0);for(const k of o.keys){OBJM[k].setMatrixAt(o.inst,tmpM);OBJM[k].instanceMatrix.needsUpdate=true}}
 function killTuft(x,z,y){const i=tuftCell.get(z*WX+x);if(i===undefined)return;const t=tufts[i];if(!t.alive||(y!==undefined&&Math.abs(y-t.y)>2.5))return;t.alive=false;removedTufts.add(i);tmpM.makeScale(0,0,0);OBJM.tu.setMatrixAt(i,tmpM);OBJM.tu.instanceMatrix.needsUpdate=true}
 
