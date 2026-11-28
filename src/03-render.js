@@ -47,7 +47,7 @@ uniform sampler2D tG,tD,tR,tS,tA;varying vec4 vMat;varying float vRoad;varying v
 vec3 tri(sampler2D t,vec3 p,vec3 w,float s){return texture2D(t,p.zy*s).rgb*w.x+texture2D(t,p.xz*s).rgb*w.y+texture2D(t,p.xy*s).rgb*w.z;}`)
    .replace('#include <map_fragment>',`vec3 nn=normalize(vWN);vec3 w=pow(abs(nn),vec3(4.));w/=(w.x+w.y+w.z);
 float fl=smoothstep(.6,.86,nn.y);vec4 m=vMat;float gg=m.x*fl,dd=m.y+m.x*(1.-fl)*.55,rr=m.z+m.x*(1.-fl)*.45,ss=m.w;float tot=gg+dd+rr+ss+1e-4;
-vec3 col=(tri(tG,vWP,w,.22)*gg+tri(tD,vWP,w,.25)*dd+(tri(tR,vWP,w,.14)*.55+tri(tR,vWP*vec3(.43,.21,.43)+7.3,w,.14)*.45)*rr+tri(tS,vWP,w,.25)*ss)/tot;
+vec3 col=((tri(tG,vWP,w,.22)*.62+tri(tG,vWP*.41+vec3(3.7,0.,9.1),w,.22)*.38)*gg+(tri(tD,vWP,w,.25)*.62+tri(tD,vWP*.37+vec3(5.3,0.,1.7),w,.25)*.38)*dd+(tri(tR,vWP,w,.14)*.55+tri(tR,vWP*vec3(.43,.21,.43)+7.3,w,.14)*.45)*rr+tri(tS,vWP,w,.25)*ss)/tot;
 col=mix(col,tri(tA,vWP,w,.2),clamp(vRoad,0.,1.));
 float macro=texture2D(tD,vWP.xz*.013).r;col*=.82+macro*.36;
 diffuseColor.rgb*=pow(col,vec3(2.2));`)};

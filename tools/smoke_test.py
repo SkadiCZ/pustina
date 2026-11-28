@@ -15,9 +15,9 @@ URL = (sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8080') + '/#dev'
 OUT = os.path.join(os.path.dirname(__file__), 'out')
 os.makedirs(OUT, exist_ok=True)
 
-# hráč se postaví doprostřed ohrady 9×9: tři strany kámen (22 HP), východní strana dřevo (10 HP).
+# hráč se postaví na zarovnanou křižovatku uprostřed městečka do ohrady 9×9 (přirozené spawnování je vypnuté): tři strany kámen (22 HP), východní strana dřevo (10 HP).
 # Zombík přijde ze západu – správně má ohradu obejít a prokousat dřevo.
-NAV_SETUP = """(()=>{const P=dev.P;P.vel.set(0,0,0);const px=Math.floor(P.pos.x),pz=Math.floor(P.pos.z),R=4;
+NAV_SETUP = """(()=>{const P=dev.P,t=dev.town;dev.spawnOff=true;P.pos.set(t.x+.5,t.h+.5,t.z+.5);P.vel.set(0,0,0);const px=Math.floor(P.pos.x),pz=Math.floor(P.pos.z),R=4;
  for(const z of dev.zombies)z.remove();dev.zombies.length=0;window._w={px,pz,R};
  for(let x=px-R;x<=px+R;x++)for(let z=pz-R;z<=pz+R;z++){if(Math.max(Math.abs(x-px),Math.abs(z-pz))!==R)continue;
   let gy=24;for(let y=60;y>0;y--){if(dev.solidAt(x+.5,y,z+.5)){gy=y;break}}

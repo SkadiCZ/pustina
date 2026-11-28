@@ -19,6 +19,10 @@ function sfx(type,vol=1){
   case'cricket':{env(.04,.35);const o=AC.createOscillator(),m=AC.createOscillator(),mg=AC.createGain();o.type='sine';o.frequency.value=4300+Math.random()*400;m.frequency.value=34;mg.gain.value=1;m.connect(mg);mg.connect(g.gain);o.connect(g);o.start(t);m.start(t);o.stop(t+.35);m.stop(t+.35);break}case'bow':env(.3,.25);osc('triangle',160,90,.2);noise(.1,3000,1,'highpass');break;
   case'groan':{env(.22,1.2);const o=AC.createOscillator(),lf=AC.createOscillator(),lg=AC.createGain();o.type='sawtooth';o.frequency.value=65+Math.random()*45;lf.frequency.value=4+Math.random()*5;lg.gain.value=16;lf.connect(lg);lg.connect(o.frequency);const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=480;o.connect(fl);fl.connect(g);o.start(t);lf.start(t);o.stop(t+1.2);lf.stop(t+1.2);break}
   case'thunder':{env(.7,3.5);noise(3.5,140,1);const s2=AC.createBufferSource();s2.buffer=noiseBuf;const f2=AC.createBiquadFilter();f2.type='lowpass';f2.frequency.value=900;s2.connect(f2);f2.connect(g);s2.start(t,0,.4);break}
+  case'gun':{env(.7,.34);noise(.34,2600,.7);osc('sine',160,36,.2);const g2=AC.createGain();g2.connect(AC.destination);g2.gain.setValueAtTime(.25*vol,t+.05);g2.gain.exponentialRampToValueAtTime(.001,t+1.1);const s2=AC.createBufferSource();s2.buffer=noiseBuf;const f2=AC.createBiquadFilter();f2.type='lowpass';f2.frequency.value=420;s2.connect(f2);f2.connect(g2);s2.start(t+.05,Math.random()*.4,1.05);break}
+  case'click':env(.2,.05);noise(.05,3800,7,'bandpass');break;case'dry':env(.12,.04);noise(.04,5200,9,'bandpass');break;
+  case'reload':env(.22,.1);noise(.1,1800,5,'bandpass');setTimeout(()=>sfx('click',vol),380);break;case'bow':env(.18,.22);noise(.22,800,4,'bandpass');break;
+  case'ricochet':env(.1,.12);noise(.12,3000,3,'bandpass');break;
   case'horde':{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35*vol,t+1.5);g.gain.exponentialRampToValueAtTime(.001,t+7);for(const f of[55,58.3,82.4]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f;const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=300;o.connect(fl);fl.connect(g);o.start(t);o.stop(t+7)}break}
  }
 }
@@ -60,8 +64,8 @@ const rayO=new THREE.Vector3(),rayD=new THREE.Vector3();
 function eye(){rayO.set(P.pos.x,P.pos.y+1.62,P.pos.z);camera.getWorldDirection(rayD);return rayO}
 function rayBox(o,d,mn,mx){let t0=0,t1=1e9;for(const a of['x','y','z']){if(Math.abs(d[a])<1e-9){if(o[a]<mn[a]||o[a]>mx[a])return-1}else{let u=(mn[a]-o[a])/d[a],v=(mx[a]-o[a])/d[a];if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)return-1}}return t0}
 function raySphere(o,d,c,r){const ox=o.x-c.x,oy=o.y-c.y,oz=o.z-c.z,b=ox*d.x+oy*d.y+oz*d.z,cc=ox*ox+oy*oy+oz*oz-r*r,h=b*b-cc;if(h<0)return-1;const t=-b-Math.sqrt(h);return t>=0?t:-1}
-function pick(maxD,zombiesToo=true){
- const o=eye(),d=rayD;let best=null,bt=maxD;
+function pick(maxD,zombiesToo=true,spread=0){
+ const o=eye(),d=rayD;if(spread){d.x+=(Math.random()-.5)*2*spread;d.y+=(Math.random()-.5)*2*spread;d.z+=(Math.random()-.5)*2*spread;d.normalize()}let best=null,bt=maxD;
  if(zombiesToo)for(const z of zombies){if(z.dead)continue;const t=rayBox(o,d,{x:z.pos.x-.34,y:z.pos.y,z:z.pos.z-.34},{x:z.pos.x+.34,y:z.pos.y+z.h,z:z.pos.z+.34});if(t>=0&&t<bt){bt=t;const hy=o.y+d.y*t;best={k:'zombie',z,t,part:hy>z.pos.y+z.h-.33?'head':'body'}}}
  const cx0=Math.floor((o.x-6)/4),cx1=Math.floor((o.x+6)/4),cz0=Math.floor((o.z-6)/4),cz1=Math.floor((o.z+6)/4),seen=new Set();
  for(let cx=cx0;cx<=cx1;cx++)for(let cz=cz0;cz<=cz1;cz++){const a=ogrid.get(okey(cx,cz));if(!a)continue;for(const ob of a){if(!ob.alive||seen.has(ob))continue;seen.add(ob);let t=-1;
@@ -90,15 +94,32 @@ function targetInfo(h){if(!h)return null;if(h.k==='animal')return{n:h.a.kind==='
 const held=()=>inv[sel]?IT[inv[sel].id]:null;
 let aiming=false;
 function tryAttack(click){
- const it=held();if(it&&it.bow)return false;if(P.atkCd>0)return false;
+ const it=held();if(it&&(it.bow||it.gun))return false;if(P.atkCd>0)return false;
  const h=pick(2.8);if(h&&h.k==='animal'){const a=h.a,kx=a.pos.x-P.pos.x,kz=a.pos.z-P.pos.z,kd=Math.hypot(kx,kz)||1;P.atkCd=.55;swingT=1;hitAnimal(a,((it&&it.dmg)||3)*(1+.1*perks.sila),{x:kx/kd,z:kz/kd});return true}
  if(h&&h.k==='zombie'){const dmg=((it&&it.dmg)||3)*(1+.1*perks.sila),tired=P.st<8;P.atkCd=tired?1:it&&it.dmg>=15?.45:.55;P.st=Math.max(0,P.st-8);swingT=1;
   const z=h.z,kx=z.pos.x-P.pos.x,kz=z.pos.z-P.pos.z,kd=Math.hypot(kx,kz)||1;hitZombie(z,dmg*(tired?.6:1),h.part,{x:kx/kd,z:kz/kd});return true}
  if(click&&(!h||h.t>2.6)){swingT=1;sfx('swing')}return false}
+/* ================= pistole ================= */
+let gunMag=12,gunCd=0,reloadT=0,recoil=0,muzzleT=0;
+function gunFire(){const it=held();if(!it||!it.gun||state!=='play'||invOpen||reloadT>0||gunCd>0)return;const G=it.gun;
+ if(gunMag<=0){sfx('dry');gunCd=.3;if(count(123)>0)startReload();else msg('Došly náboje','r');return}
+ gunMag--;gunCd=G.cd;recoil=1;muzzleT=.055;shake=Math.max(shake,.06);sfx('gun');makeNoise2(48);
+ const mv=Math.hypot(P.vel.x,P.vel.z),sp=(aiming?.0035:G.spread)*(P.onGround?1:2.2)+(mv>3?.012:0);
+ const h=pick(G.range,true,sp);P.pitch=clamp(P.pitch+.012+(aiming?0:.008),-1.55,1.55);P.yaw+=(Math.random()-.5)*.006;
+ if(!h)return;const fall=h.t>25?Math.max(.45,1-(h.t-25)/70):1,dmg=G.dmg*fall,dl=Math.hypot(rayD.x,rayD.z)||1,dir={x:rayD.x/dl,z:rayD.z/dl};
+ if(h.k==='zombie'){hitZombie(h.z,dmg,h.part,dir,1.3);return}
+ if(h.k==='animal'){hitAnimal(h.a,dmg,dir);return}
+ const p=h.p||new THREE.Vector3().copy(rayO).addScaledVector(rayD,h.t);
+ if(h.k==='blk'){if(h.b===GLASS)damageBlock(h.x,h.y,h.z,2);else{burstAt(p.x,p.y,p.z,[150,140,125],5);sfx('ricochet',vol3(p.x,p.y,p.z))}return}
+ burstAt(p.x,p.y,p.z,h.k==='ter'?[110,90,64]:[120,110,96],5)}
+function startReload(){const it=held();if(!it||!it.gun||reloadT>0||gunMag>=it.gun.mag)return;if(count(123)<=0){msg('Nemáš náboje','r');return}reloadT=it.gun.reload;sfx('reload')}
+function updGun(dt){gunCd-=dt;recoil=Math.max(0,recoil-dt*9);muzzleT-=dt;const it=held();
+ if(reloadT>0){if(!it||!it.gun){reloadT=0;return}reloadT-=dt;if(reloadT<=0){reloadT=0;const n=Math.min(it.gun.mag-gunMag,count(123));removeItem(123,n);gunMag+=n;sfx('click')}}}
 const mine={key:'',t:0,snd:0};
 function updMining(dt){
  const ring=$('#ring circle');const it=held();
  if(it&&it.bow){ring.style.strokeDashoffset=100.5*(1-bowDraw);return}
+ if(it&&it.gun){ring.style.strokeDashoffset=reloadT>0?100.5*(reloadT/it.gun.reload):100.5;mine.t=0;return}
  if(!mouseL||invOpen){ring.style.strokeDashoffset=100.5;mine.t=0;return}
  if(tryAttack(false)){mine.t=0;return}
  if(it&&it.hammer){ring.style.strokeDashoffset=100.5;if(P.atkCd<=0){P.atkCd=.5;swingT=1;repairBlock()}return}
@@ -196,6 +217,7 @@ function setBar(id,v){const el=$(id);el.querySelector('b').style.width=clamp(v,0
 function updHUD(dt){
  hudT-=dt;nameT-=dt;$('#itemName').style.opacity=nameT>0?1:0;if(invDirty)renderHotbar();
  const hd=((-P.yaw*180/Math.PI)%360+360)%360;$('#compass .strip').style.transform=`translateX(${-(360+hd)*4}px)`;
+ {const it=held(),am=$('#ammo');if(it&&it.gun){am.hidden=false;const b=am.querySelector('b');b.textContent=reloadT>0?'…':gunMag;b.classList.toggle('lo',gunMag<=3);am.querySelector('span').textContent='/ '+count(123)}else am.hidden=true}
  if(hudT>0)return;hudT=.12;
  setBar('#sHp',P.hp);setBar('#sSt',P.st);setBar('#sFood',P.food);setBar('#sWater',P.water);$('#xpb').style.width=(xp/xpNeed(lvl)*100)+'%';$('#xpl').textContent=`Úroveň ${lvl}`+(pts?` · ${pts} ${pts===1?'bod':'body'} k rozdělení`:'');
  const h=time*24,hh=Math.floor(h),mm=Math.floor((h-hh)*60);$('#dayN').textContent='Den '+day;$('#timeN').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
@@ -217,7 +239,7 @@ document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElemen
 canvas.addEventListener('click',()=>{if(state==='play'&&!invOpen&&document.pointerLockElement!==canvas)lock()});
 addEventListener('mousemove',e=>{if(state!=='play'||invOpen)return;if(document.pointerLockElement===canvas||!lockOK){const s=aiming?.0013:.0023;P.yaw-=e.movementX*s;P.pitch=clamp(P.pitch-e.movementY*s,-1.55,1.55)}});
 canvas.addEventListener('mousedown',e=>{if(state!=='play'||invOpen)return;if(lockOK&&document.pointerLockElement!==canvas)return;initAudio();
- if(e.button===0){mouseL=true;tryAttack(true)}if(e.button===2){mouseR=true;const it=held();if(it&&it.bow)aiming=true;else if(it&&it.hammer){upg.t=0;upg.key=''}else{useItem();placeT=.3}}});
+ if(e.button===0){mouseL=true;const ig=held();if(ig&&ig.gun)gunFire();else tryAttack(true)}if(e.button===2){mouseR=true;const it=held();if(it&&(it.bow||it.gun))aiming=true;else if(it&&it.hammer){upg.t=0;upg.key=''}else{useItem();placeT=.3}}});
 addEventListener('mouseup',e=>{if(e.button===0){mouseL=false;mine.t=0;const it=held();if(it&&it.bow&&bowDraw>.25&&count(118)>0&&state==='play'){removeItem(118,1);shootArrow(bowDraw);sfx('bow');swingT=0}bowDraw=0}if(e.button===2){mouseR=false;aiming=false}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('wheel',e=>{if(state!=='play'||invOpen)return;sel=(sel+(e.deltaY>0?1:8))%9;invDirty=true;showName()},{passive:true});
@@ -228,6 +250,7 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyE'){e.preventDefault();if(invOpen||mapOpen||!interact()){if(mapOpen)toggleMap();toggleInv()}}
   else if(e.code==='KeyM'&&!invOpen){toggleMap()}
   else if(e.code==='KeyL'&&!invOpen){flashOn=!flashOn;sfx('search',.6)}
+  else if(e.code==='KeyR'&&!invOpen){startReload()}
   else if(e.code==='Escape'){if(mapOpen)toggleMap();else if(invOpen)toggleInv();else if(!lockOK)pause()}
   else if(!invOpen){if(/^Digit[1-9]$/.test(e.code)){sel=+e.code[5]-1;invDirty=true;showName()}if(e.code==='KeyF')useF();if(e.code==='Space')e.preventDefault()}
  }else if(state==='pause'&&e.code==='Escape'&&!lockOK)resume();
@@ -276,7 +299,7 @@ let worldUsed=false,fresh=true;
 const SAVE_KEY='pustina-save-v4';let bed=null,exploreT=0,animT=2;const looted=new Set();const bkey=k=>[k%WX,(k/(WX*WZ))|0,((k/WX)|0)%WZ];
 function readSave(){try{const s=localStorage.getItem(SAVE_KEY);return s?JSON.parse(s):null}catch(e){return null}}
 function save(){if(!worldUsed)return false;try{const dm=[],bm=[];for(const[i,v]of densMods)dm.push(i,v[0],v[1]);for(const[i,t]of blkMods)bm.push(i,t);
- localStorage.setItem(SAVE_KEY,JSON.stringify({seed,dm,bm,ro:[...removedObjs],rt:[...removedTufts],p:[P.pos.x,P.pos.y,P.pos.z,P.yaw,P.pitch,P.hp,P.st,P.food,P.water],inv:inv.map(s=>s?[s.id,s.n]:0),time,day,dayLen,testMode,kills,dr:[...doors].map(([k,d])=>[k,d.rot,d.open?1:0]),lo:[...looted],bed,xp:[xp,lvl,pts,perks],ex:[...explored].map((v,i)=>v?i:-1).filter(i=>i>=0),run}));return true}catch(e){return false}}
+ localStorage.setItem(SAVE_KEY,JSON.stringify({seed,dm,bm,ro:[...removedObjs],rt:[...removedTufts],p:[P.pos.x,P.pos.y,P.pos.z,P.yaw,P.pitch,P.hp,P.st,P.food,P.water],inv:inv.map(s=>s?[s.id,s.n]:0),time,day,dayLen,testMode,kills,gm:gunMag,dr:[...doors].map(([k,d])=>[k,d.rot,d.open?1:0]),lo:[...looted],bed,xp:[xp,lvl,pts,perks],ex:[...explored].map((v,i)=>v?i:-1).filter(i=>i>=0),run}));return true}catch(e){return false}}
 function buildWorld(s,sv){
  genWorld(s);densMods.clear();blkMods.clear();removedObjs.clear();removedTufts.clear();looted.clear();explored.fill(0);mapBase=null;for(const[k,g]of doorMeshes){scene.remove(g)}doorMeshes.clear();
  if(sv){if(sv.dr){doors.clear();for(const[k,r,o]of sv.dr)doors.set(k,{rot:r,open:!!o})}if(sv.lo)for(const k of sv.lo)looted.add(k);if(sv.ex)for(const i of sv.ex)explored[i]=1}
@@ -293,16 +316,16 @@ function newGame(){
   if(worldUsed||!fresh)buildWorld((Math.random()*1e9)|0,null);worldUsed=true;fresh=false;$('#loading').hidden=true;
   for(const z of zombies)z.remove();zombies.length=0;
   P.pos.set(spawn.x,spawn.y,spawn.z);P.vel.set(0,0,0);P.yaw=spawn.yaw;P.pitch=-.05;P.hp=P.st=P.food=P.water=100;P.sick=0;
-  time=.3;day=1;kills=0;wasBlood=false;hordeLeft=0;inv=new Array(36).fill(null);sel=0;addItem(112,1);addItem(105,3);addItem(110,1);addItem(17,2);
+  time=.3;day=1;kills=0;wasBlood=false;hordeLeft=0;inv=new Array(36).fill(null);sel=0;gunMag=12;reloadT=0;addItem(122,1);addItem(123,36);addItem(112,1);addItem(105,3);addItem(110,1);addItem(17,2);
   bed=null;xp=0;lvl=1;pts=0;for(const k in perks)perks[k]=0;for(const a of animals)a.remove();animals.length=0;
   if(testMode){addItem(2,40);addItem(1,30);addItem(4,10);addItem(119,1);addItem(117,1);addItem(118,40);addItem(120,1);addItem(109,4);addItem(5,1);time=.86;msg('Testovací režim: za chvíli padne noc a přijde horda.','r')}
-  else msg('Máš jen jeden život. Prohledej městečko, než padne tma.');
+  else msg('Máš jen jeden život a pistoli se 48 náboji. Prohledej městečko, než padne tma.');
   save();startPlay()},30)}
 function loadSave(s){$('#loading').hidden=false;$('#loading').textContent='Načítám…';
  setTimeout(()=>{if(worldUsed||seed!==s.seed)buildWorld(s.seed,s);worldUsed=true;fresh=false;$('#loading').hidden=true;
   bed=s.bed||null;if(s.xp){[xp,lvl,pts]=s.xp;Object.assign(perks,s.xp[3])}
   const p=s.p;P.pos.set(p[0],p[1]+.05,p[2]);P.vel.set(0,0,0);P.yaw=p[3];P.pitch=p[4];P.hp=p[5];P.st=p[6];P.food=p[7];P.water=p[8];P.sick=0;
-  inv=s.inv.map(x=>x?{id:x[0],n:x[1]}:null);while(inv.length<36)inv.push(null);time=s.time;day=s.day;dayLen=s.dayLen||600;testMode=!!s.testMode;kills=s.kills||0;run=s.run||{id:null,ranked:false,nights:0,heads:0,moons:0,over:false};wasBlood=bloodNow();
+  inv=s.inv.map(x=>x?{id:x[0],n:x[1]}:null);while(inv.length<36)inv.push(null);time=s.time;day=s.day;dayLen=s.dayLen||600;testMode=!!s.testMode;kills=s.kills||0;gunMag=s.gm??0;reloadT=0;run=s.run||{id:null,ranked:false,nights:0,heads:0,moons:0,over:false};wasBlood=bloodNow();
   msg('Hra načtena. Den '+day+'.');startPlay()},30)}
 function startNew(){const n=cleanName($('#oName').value);$('#oName').value=n;
  if(!$('#oTest').checked&&n.length<2){$('#nameNote').textContent='Zadej jméno (2–16 znaků), pod kterým se zapíšeš do žebříčku.';$('#oName').focus();return}
@@ -341,7 +364,7 @@ function update(dt){
  if(P.food>45&&P.water>45&&P.hp<100&&!(P.sick>0)){P.hp=Math.min(100,P.hp+dt*(.4+.1*perks.lekar));P.food-=dt*.04}
  if(P.hp<=0){die();return}
  const it=held();if(it&&it.bow&&mouseL&&!invOpen&&count(118)>0)bowDraw=Math.min(1,bowDraw+dt/.8);else if(!mouseL)bowDraw=0;
- P.atkCd-=dt;updMining(dt);
+ P.atkCd-=dt;updGun(dt);updMining(dt);
  const hit=held();if(mouseR&&hit&&hit.hammer)updUpgrade(dt);else if(mouseR&&!aiming){placeT-=dt;if(placeT<=0){placeT=.25;useItem()}}
  updSearch(dt);noiseT-=dt;if(sprint&&Math.random()<dt)makeNoise2(14);
  updAnimals(dt);exploreT-=dt;if(exploreT<=0){exploreT=1;explore();if(mapOpen)drawMap()}
@@ -378,6 +401,9 @@ setTimeout(async()=>{
    B,BLK,objs,get town(){return town},nav,navBuild,navDir,updZombies,
    spawnAt:(k,x,z)=>{const y=topSurface(x,z);if(y<0)return null;const zz=new Zombie(x,y+.02,z,k||'walker');zombies.push(zz);return zz},
    lookAt:(x,z,y)=>{P.yaw=Math.atan2(-(x-P.pos.x),-(z-P.pos.z));P.pitch=y===undefined?-.05:Math.atan2(y-P.pos.y-1.62,Math.hypot(x-P.pos.x,z-P.pos.z))},
+   setSlot:(i,id,n=1)=>{inv[i]=id?{id,n}:null;invDirty=true;heldId=-1},
+   set spawnOff(v){spawnOff=!!v},
+   get gun(){return{mag:gunMag,reloadT,ammo:count(123)}},
    tick:s=>{for(let t=0;t<s&&state==='play';t+=.05)update(.05)}};
  }catch(e){$('#loading').textContent='Chyba při startu: '+e.message;throw e}
 },40);

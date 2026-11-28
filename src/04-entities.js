@@ -25,13 +25,29 @@ const P={pos:new THREE.Vector3(),vel:new THREE.Vector3(),w:.3,h:1.75,yaw:0,pitch
 /* ================= zombíci ================= */
 const zombies=[];let ZG=null,ZT=null;
 function zgeo(){
- const cyl=(rt,rb,h,s=8)=>{const g=new THREE.CylinderGeometry(rt,rb,h,s);g.translate(0,-h/2,0);return g};
- ZG={head:new THREE.SphereGeometry(.12,14,10).scale(1,1.18,1.08).translate(0,.13,.01),jaw:new THREE.BoxGeometry(.13,.05,.1).translate(0,.03,.07),neck:cyl(.05,.055,.1),
-  torso:new THREE.CylinderGeometry(.19,.15,.52,12).scale(1,1,.62).translate(0,.26,0),fat:new THREE.SphereGeometry(.27,14,10).scale(1,1.05,.95).translate(0,.24,.05),pelvis:new THREE.CylinderGeometry(.16,.17,.2,12).scale(1,1,.66),
-  upper:cyl(.06,.048,.3),fore:cyl(.048,.036,.28),hand:new THREE.SphereGeometry(.05,8,6).scale(.9,1.5,.6).translate(0,-.05,0),thigh:cyl(.085,.064,.45),shin:cyl(.062,.045,.45),foot:new THREE.BoxGeometry(.1,.08,.24).translate(0,-.04,.05),
-  eye:new THREE.SphereGeometry(.018,6,4)};
+ const cyl=(rt,rb,h,s=10)=>{const g=new THREE.CylinderGeometry(rt,rb,h,s);g.translate(0,-h/2,0);return g};
+ const sph=(r,w=10,h=8)=>new THREE.SphereGeometry(r,w,h);
+ // lebka: nadočnicové oblouky, lícní kosti, nos, uši
+ const head=mergeGeos([sph(.12,18,14).scale(1,1.15,1.08).translate(0,.14,0),sph(.11,12,8).scale(1,.3,.55).translate(0,.178,.058),
+  sph(.04,8,6).scale(1,.7,.6).translate(-.062,.112,.075),sph(.04,8,6).scale(1,.7,.6).translate(.062,.112,.075),
+  new THREE.ConeGeometry(.02,.05,6).rotateX(Math.PI/2).translate(0,.128,.13),sph(.035,8,6).scale(.35,1,.7).translate(-.118,.135,0),sph(.035,8,6).scale(.35,1,.7).translate(.118,.135,0)]);
+ const dark=mergeGeos([new THREE.BoxGeometry(.07,.02,.03).translate(0,.068,.108),sph(.027,8,6).scale(1,.75,.5).translate(-.045,.163,.118),sph(.027,8,6).scale(1,.75,.5).translate(.045,.163,.118)]);
+ // hrudník z profilu (ramena, hrudník, pás)
+ const prof=[[.001,0],[.15,0],[.158,.06],[.162,.18],[.186,.32],[.204,.42],[.192,.49],[.135,.53],[.05,.548],[.001,.552]].map(([r,y])=>new THREE.Vector2(r,y));
+ const torso=new THREE.LatheGeometry(prof,16).scale(1,1,.62);
+ const fingers=[];for(let k=0;k<4;k++){const f=cyl(.011,.008,.065,5);f.rotateX(.45);f.translate(-.024+k*.016,-.085,.012);fingers.push(f)}
+ const thumb=cyl(.012,.009,.05,5);thumb.rotateZ(.6);thumb.translate(-.03,-.05,.02);
+ ZG={head,dark,jaw:sph(.075,12,8).scale(1,.55,1.05).translate(0,.035,.045),neck:cyl(.05,.058,.12),
+  hair:new THREE.SphereGeometry(.127,14,8,0,Math.PI*2,0,Math.PI*.46).scale(1,1.12,1.08).translate(0,.148,-.006),
+  torso,fat:sph(.27,16,12).scale(1,1.05,.95).translate(0,.24,.05),pelvis:new THREE.CylinderGeometry(.16,.17,.2,14).scale(1,1,.66),
+  upper:mergeGeos([cyl(.062,.05,.3),sph(.068).scale(1,1,.9)]),fore:mergeGeos([cyl(.05,.038,.28),sph(.052,8,6)]),
+  hand:mergeGeos([sph(.045,10,8).scale(.85,1.2,.55).translate(0,-.045,0),...fingers,thumb]),
+  thigh:mergeGeos([cyl(.088,.066,.45,12),sph(.09,10,8)]),shin:mergeGeos([cyl(.064,.046,.45,12),sph(.068,10,8)]),
+  foot:mergeGeos([sph(.06,10,8).scale(.9,.6,2.1).translate(0,-.045,.05),new THREE.BoxGeometry(.105,.02,.25).translate(0,-.075,.05)]),
+  eye:sph(.018,6,4)};
  ZT={skin:mkTex(TEXC.skin,1),cloth:mkTex(TEXC.cloth,1)};ZT.cloth.repeat.set(2,2);
 }
+const zDark=new THREE.MeshLambertMaterial({color:0x0c0606}),zHair=[0x1a1612,0x3a2c20,0x5a5048,0x24201c].map(c=>new THREE.MeshLambertMaterial({color:lin(c)}));
 const eyeMatN=new THREE.MeshBasicMaterial({color:0x6a1410}),eyeMatF=new THREE.MeshBasicMaterial({color:0xffc040});
 const SHIRTS=[0x5a6a7e,0x7e4a3e,0x6a6a58,0x3e3e46,0x7b7f5a,0x8a3434,0xb0a890,0x4a5a4a],PANTS=[0x2c2d36,0x3a3a34,0x40362c,0x243040];
 class Zombie{
@@ -46,7 +62,7 @@ class Zombie{
   const root=G(),hips=G();hips.position.y=.93;root.add(hips);hips.add(M(ZG.pelvis,pants));
   const spine=G();spine.position.y=.06;hips.add(spine);spine.add(M(fat?ZG.fat:ZG.torso,this.shirt));
   const neck=G();neck.position.y=.52;spine.add(neck);neck.add(M(ZG.neck,this.skin,false));
-  const head=G();head.position.y=-.02;neck.add(head);head.add(M(ZG.head,this.skin),M(ZG.jaw,this.skin,false));head.rotation.z=this.tilt;
+  const head=G();head.position.y=-.02;neck.add(head);head.add(M(ZG.head,this.skin),M(ZG.jaw,this.skin,false),M(ZG.dark,zDark,false));if(r()<.65)head.add(M(ZG.hair,zHair[r()*zHair.length|0],false));head.rotation.z=this.tilt;
   const em=feral?eyeMatF:eyeMatN;for(const sx of[-.045,.045]){const e=M(ZG.eye,em,false);e.position.set(sx,.165,.128);head.add(e)}
   const arms=[];for(const sx of[-1,1]){const sh=G();sh.position.set(sx*(fat?.27:.21),.46,0);spine.add(sh);const up=M(ZG.upper,r()<.5?this.shirt:this.skin);sh.add(up);const el=G();el.position.y=-.3;sh.add(el);el.add(M(ZG.fore,this.skin,false));const hd=M(ZG.hand,this.skin,false);hd.position.y=-.28;el.add(hd);arms.push({sh,el})}
   const legs=[];for(const sx of[-1,1]){const hp=G();hp.position.set(sx*.09,-.02,0);hips.add(hp);hp.add(M(ZG.thigh,pants));const kn=G();kn.position.y=-.45;hp.add(kn);kn.add(M(ZG.shin,pants));const ft=M(ZG.foot,shoe,false);ft.position.y=-.45;kn.add(ft);legs.push({hp,kn})}
@@ -177,13 +193,13 @@ function hitZombie(z,dmg,part,dir,kb=4){
  if(z.hp<=0)killZombie(z,head);
 }
 function hitMarker(head){const c=$('#cross');c.classList.remove('hit','head');void c.offsetWidth;c.classList.add(head?'head':'hit')}
-let spawnT=0,hordeLeft=0,wasBlood=false;
+let spawnT=0,hordeLeft=0,wasBlood=false,spawnOff=false;
 function updSpawns(dt){
  const night=isNight(),bm=bloodNow();
  if(bm&&!wasBlood){hordeLeft=12+day*3;msg('Krvavý měsíc vychází. Horda tě cítí!','r');sfx('horde')}
  if(!bm&&wasBlood){hordeLeft=0;run.moons++;msg('Přežil jsi krvavý měsíc! +3 000 bodů','g')}
  wasBlood=bm;$('#bloodv').style.opacity=bm?1:0;
- spawnT-=dt;if(spawnT>0)return;spawnT=bm?Math.max(.7,1.2-day*.02):Math.max(1.1,2.6-day*.08);
+ if(spawnOff)return;spawnT-=dt;if(spawnT>0)return;spawnT=bm?Math.max(.7,1.2-day*.02):Math.max(1.1,2.6-day*.08);
  const alive=zombies.filter(z=>!z.dead).length,fr=Math.min(.35,day*.025),kind=()=>{const q=Math.random();return q<.12+fr*.3?'fat':(night&&q<.35+fr)||(bm&&q<.5+fr)?'feral':'walker'};
  if(bm){if(hordeLeft>0&&alive<Math.min(34,22+day)&&spawnZombie(kind(),20,32))hordeLeft--;if(hordeLeft<=0&&alive<5)hordeLeft=4;return}
  const max=night?6+Math.min(20,Math.floor(day*1.5)):3+Math.min(6,day>>1);if(alive<max)spawnZombie(kind());
@@ -215,26 +231,63 @@ function updParts(dt){for(const m of parts){if(!m.visible)continue;const u=m.use
 const vm=new THREE.Group();camera.add(vm);
 let vmParts=null,heldId=-1,swingT=0,bowDraw=0;
 const VMAT=o=>{o.depthTest=false;o.depthWrite=false;o.transparent=true;o.fog=false;return o};
+// ruka: předloktí s rukávem a manžetou, dlaň a prsty zahnuté kolem rukojeti (osa Y v počátku skupiny item)
+function vmHand(skin){const h=new THREE.Group(),M=(g,x,y,z,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(g,skin);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.renderOrder=19;h.add(m);return m};
+ M(new THREE.SphereGeometry(.05,12,10).scale(.75,1.05,1.1),.032,-.005,.018);
+ for(let i=0;i<4;i++){const f=new THREE.TorusGeometry(.026-i*.0012,.0105-i*.0006,6,10,Math.PI*1.15);M(f,0,.038-i*.024,0,Math.PI/2,0,-.55)}
+ const th=new THREE.CylinderGeometry(.0095,.012,.05,7);th.translate(0,.025,0);M(th,-.024,.042,.012,-1.25,0,.25);
+ return h}
 function vmInit(){
- const skin=VMAT(new THREE.MeshLambertMaterial({color:lin(0xc49a7c)})),sleeve=VMAT(new THREE.MeshLambertMaterial({map:mkTex(TEXC.cloth,1),color:lin(0x4b5440)}));
- const arm=new THREE.Group();const fore=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.42,10),skin);fore.rotation.x=Math.PI/2;fore.position.z=.16;
- const slv=new THREE.Mesh(new THREE.CylinderGeometry(.065,.07,.24,10),sleeve);slv.rotation.x=Math.PI/2;slv.position.z=.38;const fist=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8).scale(1,.9,1.2),skin);fist.position.z=-.07;
- arm.add(fore,slv,fist);arm.position.set(.3,-.3,-.45);arm.rotation.set(.1,-.12,0);vm.add(arm);
- const item=new THREE.Group();item.position.set(0,0,-.07);arm.add(item);
- const left=new THREE.Group();const lf=fore.clone(),ls=slv.clone(),lh=fist.clone();left.add(lf,ls,lh);left.position.set(-.28,-.32,-.5);left.rotation.set(.1,.25,0);left.visible=false;vm.add(left);
- vmParts={arm,item,left,skin};
+ const skinT=mkTex(TEXC.skinP,1),skin=VMAT(new THREE.MeshLambertMaterial({map:skinT,color:0xf2e6e0})),sleeve=VMAT(new THREE.MeshLambertMaterial({map:mkTex(TEXC.cloth,1),color:lin(0x56604a)})),cuff=VMAT(new THREE.MeshLambertMaterial({color:lin(0x3a4030)}));
+ const mkArm=()=>{const arm=new THREE.Group();const fore=new THREE.Mesh(new THREE.CylinderGeometry(.036,.05,.34,12),skin);fore.rotation.x=Math.PI/2;fore.position.set(.03,0,.2);
+  const slv=new THREE.Mesh(new THREE.CylinderGeometry(.064,.072,.26,12),sleeve);slv.rotation.x=Math.PI/2;slv.position.set(.03,0,.45);
+  const cf=new THREE.Mesh(new THREE.TorusGeometry(.062,.012,6,14),cuff);cf.position.set(.03,0,.32);
+  for(const m of[fore,slv,cf])m.renderOrder=19;arm.add(fore,slv,cf,vmHand(skin));return arm};
+ const arm=mkArm();arm.position.set(.3,-.3,-.45);arm.rotation.set(.1,-.12,0);vm.add(arm);
+ const item=new THREE.Group();arm.add(item);
+ const left=mkArm();left.position.set(-.28,-.32,-.5);left.rotation.set(.1,.25,0);left.visible=false;vm.add(left);
+ const mlight=new THREE.PointLight(0xffb060,0,9,2);mlight.position.set(.05,-.05,-.7);camera.add(mlight);
+ vmParts={arm,item,left,skin,mlight};
 }
+const fiber=()=>VMAT(new THREE.MeshLambertMaterial({color:lin(0xb0a072)}));
+function extr(sh,d,bev){const g=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:bev>0,bevelThickness:bev,bevelSize:bev,bevelSegments:1,curveSegments:8});g.translate(0,0,-d/2);g.rotateY(-Math.PI/2);return g}
+function blade(pts,d,bev){const sh=new THREE.Shape();sh.moveTo(pts[0][0],pts[0][1]);for(const p of pts.slice(1))sh.lineTo(p[0],p[1]);sh.lineTo(pts[0][0],pts[0][1]);return extr(sh,d,bev)}
 const wood=()=>VMAT(new THREE.MeshLambertMaterial({map:TEX.bark||(TEX.bark=mkTex(TEXC.bark,1)),color:0xd8c0a0})),stone=()=>VMAT(new THREE.MeshLambertMaterial({map:TEX.rock||(TEX.rock=mkTex(TEXC.rock,1))})),metal=()=>VMAT(new THREE.MeshPhongMaterial({color:0xb8c0c8,shininess:90,specular:0xffffff}));
 function vmModel(id){
  const g=new THREE.Group(),it=IT[id],add=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.renderOrder=20;g.add(m);return m};
  const handle=(l)=>add(new THREE.CylinderGeometry(.018,.022,l,8),wood(),0,l*.32,0);
  switch(it.model){
-  case'axe':handle(.55);add(new THREE.BoxGeometry(.04,.12,.17),stone(),0,.42,.06,0,0,0);break;
-  case'shovel':handle(.6);add(new THREE.BoxGeometry(.015,.2,.15),stone(),0,.5,0);break;
-  case'club':add(new THREE.CylinderGeometry(.05,.025,.6,8),wood(),0,.2,0);break;
-  case'machete':add(new THREE.CylinderGeometry(.02,.02,.14,8),VMAT(new THREE.MeshLambertMaterial({color:0x222222})),0,0,0);add(new THREE.BoxGeometry(.008,.5,.06),metal(),0,.32,.01);break;
-  case'pick':handle(.55);add(new THREE.BoxGeometry(.03,.04,.42),metal(),0,.4,0,.2,0,0);break;
-  case'hammer':handle(.45);add(new THREE.BoxGeometry(.06,.07,.18),stone(),0,.34,.02);break;
+  // tvary čepelí: obrys v rovině (z,y), vytažení do tloušťky v ose x
+  case'axe':{handle(.55);const h=add(blade([[-.02,-.045],[.045,-.055],[.115,-.095],[.15,-.01],[.13,.09],[.05,.06],[-.025,.05]],.042,.009),stone(),0,.42,.012);
+   for(const y of[.395,.445])add(new THREE.TorusGeometry(.025,.006,5,10),fiber(),0,y,0,Math.PI/2);break}
+  case'shovel':{handle(.6);const sh=new THREE.Shape();sh.moveTo(-.07,0);sh.lineTo(-.074,.13);sh.quadraticCurveTo(-.05,.21,0,.23);sh.quadraticCurveTo(.05,.21,.074,.13);sh.lineTo(.07,0);sh.lineTo(-.07,0);
+   add(extr(sh,.012,.004),stone(),0,.46,0);for(const y of[.45,.49])add(new THREE.TorusGeometry(.024,.006,5,10),fiber(),0,y,0,Math.PI/2);break}
+  case'club':{const pr=[[.02,-.12],[.024,0],[.03,.15],[.045,.3],[.056,.42],[.05,.48],[.03,.505],[.001,.512]].map(([r,y])=>new THREE.Vector2(r,y));add(new THREE.LatheGeometry(pr,10),wood(),0,0,0);
+   const nl=metal();for(let k=0;k<7;k++){const a=k*2.4,y=.33+(k%3)*.05,rr=.048+(k%3)*.004;add(new THREE.CylinderGeometry(.004,.002,.04,4),nl,Math.cos(a)*rr,y,Math.sin(a)*rr,0,-a,Math.PI/2)}break}
+  case'machete':{const dk=VMAT(new THREE.MeshLambertMaterial({color:lin(0x1e1c1a)}));add(new THREE.BoxGeometry(.026,.14,.034),dk,0,0,0);for(const y of[-.035,.025])add(new THREE.CylinderGeometry(.006,.006,.028,8),metal(),0,y,0,0,0,Math.PI/2);
+   add(new THREE.BoxGeometry(.03,.012,.05),metal(),0,.074,0);add(blade([[-.022,.08],[.026,.08],[.034,.36],[.03,.46],[.008,.53],[-.016,.52],[-.026,.44]],.005,.0015),metal(),0,0,0);break}
+  case'pick':{handle(.55);const cv=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,.37,-.2),new THREE.Vector3(0,.47,0),new THREE.Vector3(0,.37,.2));add(new THREE.TubeGeometry(cv,12,.015,7),metal(),0,0,0);
+   for(const sd of[-1,1]){const c=new THREE.ConeGeometry(.015,.06,7);add(c,metal(),0,.355,sd*.225,sd*-2.2,0,0)}add(new THREE.BoxGeometry(.04,.05,.05),metal(),0,.42,0);break}
+  case'hammer':{handle(.45);add(new THREE.CylinderGeometry(.034,.038,.17,8),stone(),0,.34,.01,Math.PI/2);for(const y of[.31,.37])add(new THREE.TorusGeometry(.023,.006,5,10),fiber(),0,y,0,Math.PI/2);break}
+  case'pistol':{const steel=VMAT(new THREE.MeshPhongMaterial({color:lin(0x2c2f33),shininess:70,specular:lin(0x8a9098)})),poly=VMAT(new THREE.MeshPhongMaterial({map:TEX.grip||(TEX.grip=mkTex(TEXC.grip,1)),color:lin(0x303234),shininess:12,specular:lin(0x202020)})),blk=VMAT(new THREE.MeshBasicMaterial({color:0x050505})),
+    bright=VMAT(new THREE.MeshPhongMaterial({color:lin(0x4a4d52),shininess:40,specular:lin(0x505458)}));
+   add(new THREE.BoxGeometry(.03,.031,.188),steel,0,.083,-.058);                       // závěr
+   for(let k=0;k<6;k++)add(new THREE.BoxGeometry(.0305,.022,.003),blk,0,.084,.012+k*.0055);  // drážky na závěru
+   add(new THREE.BoxGeometry(.0306,.012,.03),bright,.0001,.088,-.03);                  // výhozní okénko
+   add(new THREE.BoxGeometry(.027,.021,.16),poly,0,.058,-.05);                          // rám
+   add(new THREE.BoxGeometry(.016,.008,.05),poly,0,.044,-.1);                           // lišta pod hlavní
+   add(new THREE.CylinderGeometry(.0085,.0085,.008,12),bright,0,.08,-.153,Math.PI/2);   // ústí
+   add(new THREE.CylinderGeometry(.0055,.0055,.009,10),blk,0,.08,-.155,Math.PI/2);
+   add(new THREE.BoxGeometry(.0295,.112,.048),poly,0,-.003,.006,.24);                  // rukojeť
+   add(new THREE.BoxGeometry(.033,.012,.054),steel,0,-.058,.02,.24);                   // pata zásobníku
+   add(new THREE.BoxGeometry(.03,.03,.016),poly,0,.062,.035);                           // bobtail
+   const tg=add(new THREE.TorusGeometry(.019,.0035,6,14,Math.PI),poly,0,.042,-.028,0,Math.PI/2,Math.PI);// lučík
+   add(new THREE.BoxGeometry(.005,.019,.006),steel,0,.035,-.024,.25);                  // spoušť
+   add(new THREE.BoxGeometry(.005,.009,.006),steel,0,.102,-.146);                       // muška
+   add(new THREE.BoxGeometry(.008,.009,.007),steel,-.0085,.102,.026);add(new THREE.BoxGeometry(.008,.009,.007),steel,.0085,.102,.026);// hledí
+   add(new THREE.BoxGeometry(.006,.012,.01),steel,0,.09,.04);                           // kohout
+   const fl=add(new THREE.PlaneGeometry(.14,.14),VMAT(new THREE.MeshBasicMaterial({map:TEX.muzzle||(TEX.muzzle=mkTex(TEXC.muzzle,1)),blending:THREE.AdditiveBlending,side:THREE.DoubleSide})),0,.08,-.2);
+   const fl2=add(new THREE.PlaneGeometry(.16,.06),fl.material,0,.08,-.21,0,Math.PI/2,0);fl.visible=fl2.visible=false;g.userData.flash=[fl,fl2];break}
   case'bow':{const c=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,-.45,0),new THREE.Vector3(0,0,-.32),new THREE.Vector3(0,.45,0));add(new THREE.TubeGeometry(c,16,.014,6),wood(),0,0,0);
    const st=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-.45,0),new THREE.Vector3(0,0,0),new THREE.Vector3(0,.45,0)]);const line=new THREE.Line(st,VMAT(new THREE.LineBasicMaterial({color:0xdddddd})));line.renderOrder=21;g.add(line);g.userData.string=st;
    const ar=add(new THREE.CylinderGeometry(.008,.008,.7,5),VMAT(new THREE.MeshLambertMaterial({color:0x8a6a44})),0,0,-.1,Math.PI/2,0,0);g.userData.arrow=ar;break}
@@ -247,17 +300,20 @@ function vmModel(id){
    else if(id===101||id===103){add(new THREE.IcosahedronGeometry(.07,0),VMAT(new THREE.MeshLambertMaterial({color:id===101?0x8a8884:0x6a4a30})),0,.07,0)}
    else if(id===104){add(new THREE.BoxGeometry(.12,.04,.08),metal(),0,.06,0,0,.4,0)}
    else if(id===109){add(new THREE.CylinderGeometry(.04,.04,.07,12),VMAT(new THREE.MeshLambertMaterial({color:0xeeeae0})),0,.06,0,0,0,1.57)}
-   else if(id===17){add(new THREE.CylinderGeometry(.02,.025,.4,6),wood(),0,.18,0);add(new THREE.SphereGeometry(.04,8,6).scale(1,1.6,1),VMAT(new THREE.MeshBasicMaterial({color:0xffa040})),0,.4,0)}
+   else if(id===17){add(new THREE.CylinderGeometry(.02,.025,.4,6),wood(),0,.18,0);add(new THREE.CylinderGeometry(.032,.026,.07,8),fiber(),0,.37,0);const fm=VMAT(new THREE.MeshBasicMaterial({map:TEX.fireV||(TEX.fireV=mkTex(TEXC.fire,1)),blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));for(const a of[0,1.05,2.1])add(new THREE.PlaneGeometry(.12,.22),fm,0,.5,0,0,a,0)}
    else{const t=new THREE.CanvasTexture(ICANV[id]);t.encoding=THREE.sRGBEncoding;add(new THREE.PlaneGeometry(.22,.22),VMAT(new THREE.MeshBasicMaterial({map:t,alphaTest:.4,side:THREE.DoubleSide})),0,.1,-.02,-.3,-.4,0)}}
  }
  return g;
 }
 function updateHeld(){const s=inv[sel],id=s?s.id:0;if(id===heldId)return;heldId=id;const it=vmParts.item;while(it.children.length)it.remove(it.children[0]);vmParts.left.visible=false;bowDraw=0;
- if(!id)return;const m=vmModel(id);if(IT[id].bow)m.rotation.set(0,0,.12);else if(IT[id].model)m.rotation.set(-.45,0,-.1);it.add(m)}
+ if(!id)return;const m=vmModel(id);if(IT[id].bow)m.rotation.set(0,0,.12);else if(IT[id].gun)m.rotation.set(0,0,0);else if(IT[id].model){m.rotation.set(-.85,0,-.18);m.position.set(0,-.03,.02)}it.add(m)}
 function updViewmodel(dt,moving){
- const it=inv[sel]?IT[inv[sel].id]:null,isBow=it&&it.bow;
+ const it=inv[sel]?IT[inv[sel].id]:null,isBow=it&&it.bow,isGun=it&&it.gun;
+ const gm=vmParts.item.children[0];vmParts.mlight.intensity=muzzleT>0?2.6:0;if(gm&&gm.userData.flash)for(const f of gm.userData.flash){f.visible=muzzleT>0;f.rotation.z=Math.random()*6.28}
  swingT=Math.max(0,swingT-dt*3.4);const sw=Math.sin(swingT*Math.PI);const bob=Math.sin(P.bob)*.012,bob2=Math.abs(Math.cos(P.bob))*.012;
  const A=vmParts.arm;
  if(isBow){A.position.set((aiming?-.02:-.16)+bob,-.2+bob2,-.5);A.rotation.set(0,0,0);const m=vmParts.item.children[0];if(m){m.rotation.set(0,0,aiming?.05:.3);m.position.set(-.06,.06,0);const st=m.userData.string;if(st){const p=st.attributes.position;p.setZ(1,bowDraw*.22);p.needsUpdate=true}if(m.userData.arrow){m.userData.arrow.visible=count(118)>0;m.userData.arrow.position.z=-.12+bowDraw*.22}}}
+ else if(isGun){const rl=reloadT>0?Math.sin((1-reloadT/it.gun.reload)*Math.PI):0,k=aiming?.25:1;
+  A.position.set((aiming?0:.17)+bob*k,(aiming?-.106:-.23)+bob2*k-rl*.1,(aiming?-.4:-.38)+recoil*.045);A.rotation.set(recoil*.2+rl*.8,aiming?0:-.05,rl*.45)}
  else{A.position.set(.3+bob,-.3+bob2-sw*.05,-.45+sw*.05);A.rotation.set(.1-sw*1.1,-.12+sw*.3,sw*.2)}
 }

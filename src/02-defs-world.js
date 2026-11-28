@@ -24,9 +24,9 @@ const BLK={
 };
 const UPG={13:[PLANKS,[[100,4]]],1:[STONEW,[[101,4],[103,2]]],2:[CONCRETE,[[101,4],[103,3]]],12:[REINF,[[104,3]]]};
 const REPMAT={13:100,1:100,2:101,12:101,3:104,14:100,15:100,6:101,7:101,8:100,9:100};
-const LOOT={crate:[[113,1,24],[112,1,20],[110,2,14],[109,1,16],[104,2,16],[118,4,10],[105,3,8],[114,1,3],[119,1,2],[107,1,6],[17,3,8],[121,1,2]],
+const LOOT={crate:[[113,1,24],[112,1,20],[110,2,14],[109,1,16],[104,2,16],[118,4,10],[105,3,8],[114,1,3],[119,1,2],[107,1,6],[17,3,8],[121,1,2],[123,8,12]],
  kitchen:[[113,1,30],[110,2,24],[112,1,18],[105,2,10],[107,1,6],[17,2,6]],fridge:[[112,2,30],[113,1,20],[106,2,14],[108,1,6],[111,1,10]],
- trash:[[102,3,26],[110,1,20],[104,1,18],[100,2,14],[113,1,6],[109,1,6]]};
+ trash:[[102,3,26],[123,3,5],[110,1,20],[104,1,18],[100,2,14],[113,1,6],[109,1,6]]};
 for(const k in BLK){const b=BLK[k];b.kind=b.kind||'cube';if(b.solid===undefined)b.solid=true}
 const IT={
  1:{n:BLK[1].n,place:1,stack:99,d:BLK[1].d},2:{n:BLK[2].n,place:2,stack:99,d:BLK[2].d},3:{n:BLK[3].n,place:3,stack:99,d:BLK[3].d},
@@ -53,19 +53,21 @@ const IT={
  118:{n:'Kamenný šíp',stack:99,d:'Střelivo do luku.'},
  119:{n:'Železná mačeta',stack:1,dmg:18,tool:{axe:1.5},d:'Rychlá a ostrá. Poškození 18.',model:'machete'},
  120:{n:'Železný krumpáč',stack:1,tool:{pick:5,shovel:1.5},dmg:8,d:'5× rychlejší na kámen, rudu a beton.',model:'pick'},
+ 122:{n:'Pistole',stack:1,gun:{mag:12,dmg:26,cd:.18,reload:1.5,spread:.028,range:90},model:'pistol',d:'Levé tlačítko střílí, pravé míří, R přebíjí. Zásobník na 12 nábojů. Výstřel přiláká zombíky z daleka.'},
+ 123:{n:'Náboj 9 mm',stack:200,d:'Střelivo do pistole. Najdeš ho v bednách a odpadcích, nebo vyrobíš u ohně.'},
  121:{n:'Kladivo',stack:1,hammer:1,dmg:7,d:'Levé tlačítko opravuje bloky, držení pravého je vylepšuje. Poškození 7.',model:'hammer'},
 };
 const RECIPES=[
  {o:114,n:1,i:[[101,3],[100,2],[102,2]]},{o:115,n:1,i:[[101,3],[100,3],[102,2]]},{o:116,n:1,i:[[100,4]]},
  {o:117,n:1,i:[[100,4],[102,6]]},{o:118,n:6,i:[[100,1],[101,2],[102,1]]},{o:109,n:1,i:[[102,4]]},
  {o:121,n:1,i:[[100,3],[101,3],[102,2]]},{o:13,n:1,i:[[100,2]]},{o:14,n:1,i:[[100,6]]},{o:4,n:2,i:[[100,4]]},{o:5,n:1,i:[[101,6],[100,3]]},
- {o:17,n:2,i:[[100,1],[102,1]]},{o:119,n:1,i:[[104,4],[100,1]]},{o:120,n:1,i:[[104,5],[100,2]]},
+ {o:17,n:2,i:[[100,1],[102,1]]},{o:123,n:4,i:[[104,1],[101,2]],fire:1},{o:119,n:1,i:[[104,4],[100,1]]},{o:120,n:1,i:[[104,5],[100,2]]},
  {o:107,n:1,i:[[106,1]],fire:1},{o:108,n:1,i:[[106,1],[105,3]],fire:1},{o:112,n:1,i:[[111,1]],fire:1},
 ];
 const ICON={},ICANV={};
 function drawIcon(id){
  const c=mkCanvas(64),g=c.getContext('2d');const b=BLK[id];
- if(b&&b.kind==='cube'){const t=TEXC[b.tex],F=(tr,dk)=>{g.save();g.setTransform(...tr);g.drawImage(t,0,0,TX,TX,0,0,16,16);if(dk){g.globalCompositeOperation='source-atop';g.fillStyle=`rgba(0,0,0,${dk})`;g.fillRect(0,0,16,16)}g.restore()};
+ if(b&&b.kind==='cube'){const t=TEXC[b.tex],F=(tr,dk)=>{g.save();g.setTransform(...tr);g.drawImage(t,0,0,t.width,t.height,0,0,16,16);if(dk){g.globalCompositeOperation='source-atop';g.fillStyle=`rgba(0,0,0,${dk})`;g.fillRect(0,0,16,16)}g.restore()};
   F([2,1,-2,1,32,0],0);F([2,1,0,2,0,16],.2);F([2,-1,0,2,32,32],.42);return c}
  g.scale(2,2);
  const L=(w,col,pts)=>{g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(...pts[0]);for(const p of pts.slice(1))g.lineTo(...p);g.stroke()};
@@ -94,6 +96,10 @@ function drawIcon(id){
   case 119:L(4,'#2b2b2f',[[6,28],[11,22]]);poly('#c9d0d8',[[11,21],[26,4],[28,7],[14,24]]);L(1,'#fff',[[13,20],[26,5]]);break;
   case 120:L(3,'#6e4b2b',[[8,28],[21,9]]);L(4,'#c9d0d8',[[5,11],[13,6],[21,6],[28,12]]);break;
   case 121:L(3,'#6e4b2b',[[9,29],[19,9]]);g.save();g.translate(19,8);g.rotate(.45);g.fillStyle='#8c8c90';g.fillRect(-8,-4,16,8);g.fillStyle='#6c6c70';g.fillRect(4,-4,4,8);g.restore();break;
+  case 122:g.save();g.translate(16,16);g.rotate(-.12);poly('#2b2d30',[[-13,-9],[12,-9],[12,-2],[-13,-2]]);g.fillStyle='#4a4d52';g.fillRect(-12,-8,23,1.5);g.fillStyle='#111';g.fillRect(10,-7,2,3);
+   poly('#1e1f21',[[-12,-2],[6,-2],[6,1],[-1,1],[-3,11],[-11,11],[-9,1],[-12,1]]);g.strokeStyle='#1e1f21';g.lineWidth=1.6;g.beginPath();g.arc(1,2,3.2,0,Math.PI);g.stroke();
+   g.fillStyle='#3a3c40';for(let k=0;k<4;k++)g.fillRect(-10+k*1.3,1+k*2.2,4.5,.8);g.restore();break;
+  case 123:for(const [x,y] of[[9,10],[16,13],[23,10],[12,20],[20,21]]){g.fillStyle='#b8903a';g.fillRect(x-2.5,y,5,8);g.fillStyle='#8a6a2a';g.fillRect(x-2.5,y+7,5,1.5);g.fillStyle='#9a6a3a';g.beginPath();g.moveTo(x-2.5,y);g.quadraticCurveTo(x,y-6,x+2.5,y);g.fill();g.fillStyle='rgba(255,240,200,.45)';g.fillRect(x-1.6,y+1,1,6)}break;
   case 14:g.fillStyle='#6a4a2c';g.fillRect(9,2,14,28);g.strokeStyle='#3a2614';g.lineWidth=1.5;g.strokeRect(11,4,10,10);g.strokeRect(11,16,10,12);O(20,16,1.3,1.3,'#d8c890');break;
   case 16:poly('#556b3a',[[3,22],[29,14],[29,20],[3,28]]);O(25,15,4,2.5,'#7a8a5a');L(1,'#3a4a2a',[[8,22],[26,17]]);break;
   case 17:L(3,'#6e4b2b',[[16,30],[16,12]]);O(16,9,4.5,6,'#ff9a30');O(16,10,2.2,3.5,'#ffe9a0');break;

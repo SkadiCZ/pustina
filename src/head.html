@@ -74,6 +74,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0c0e;color:var(--bo
 #log{position:absolute;left:16px;top:12px;display:grid;gap:4px;max-width:min(440px,60vw)}
 #log div{background:var(--panel);border-left:3px solid var(--bone);padding:3px 10px;font-weight:600;font-size:16px;transition:opacity .6s}
 #log div.r{border-color:var(--blood)}#log div.g{border-color:#8fbf5a}
+#ammo{position:absolute;right:22px;bottom:18px;background:var(--panel);border:1px solid var(--line);padding:4px 14px;font-weight:700;font-size:30px;line-height:1.1;text-align:right}
+#ammo small{display:block;font-size:13px;font-weight:600;color:var(--mute);letter-spacing:.06em}#ammo b.lo{color:var(--blood)}#ammo span{color:var(--mute);font-size:20px}
 #hotbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;background:var(--panel);border:1px solid var(--line)}
 .slot{width:52px;height:52px;position:relative;background:rgba(255,255,255,.05);border:2px solid transparent;display:grid;place-items:center}
 .slot.sel{border-color:var(--bone);background:rgba(255,255,255,.12)}
@@ -152,6 +154,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
   </div>
   <div id="itemName"></div>
   <div id="hotbar"></div>
+  <div id="ammo" hidden><small>PISTOLE · R PŘEBÍT</small><b>12</b> <span>/ 36</span></div>
   <div id="hint" hidden>Klikni do hry pro ovládání myší</div>
 </div>
 <div id="hurt"></div>
@@ -177,11 +180,12 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
     <div class="keys">
       <b>W A S D</b><span>pohyb, Shift sprint, mezerník skok/plavání</span>
       <b>Myš</b><span>rozhlížení (šipky také fungují)</span>
-      <b>Levé tlačítko</b><span>udeřit, kácet, těžit, kopat · luk: natáhnout a pustit</span>
-      <b>Pravé tlačítko</b><span>postavit blok, sníst, vypít, obvázat · luk: mířit</span>
+      <b>Levé tlačítko</b><span>udeřit, kácet, těžit, kopat · pistole: výstřel · luk: natáhnout a pustit</span>
+      <b>Pravé tlačítko</b><span>postavit blok, sníst, vypít, obvázat · pistole a luk: mířit</span>
       <b>1–9, kolečko</b><span>výběr na opasku</span>
       <b>E</b><span>prohledat, otevřít dveře · jinak batoh</span>
       <b>Tab</b><span>batoh, výroba a dovednosti</span>
+      <b>R</b><span>přebít pistoli</span>
       <b>L / M</b><span>baterka / mapa</span>
       <b>F</b><span>napít se z vody / nabrat ji do sklenice</span>
       <b>C</b><span>plížení</span>

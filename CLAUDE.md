@@ -11,7 +11,7 @@
 - Žádné bundlery ani npm závislosti pro hru samotnou. Textury a zvuky jsou procedurální; volitelně se přepíšou
   soubory z `assets/textures/<slot>.png|jpg|webp` a `assets/sounds/<slot>.mp3|ogg|wav` (načítá se jen přes HTTP, ne z file://).
 - Spuštění: `npm start` → http://localhost:8080. Ladicí háček: `http://localhost:8080/#dev` zpřístupní `window.dev`
-  (setTime, spawn, spawnAt, lookAt, tick, setWeather, P, zombies, animals, setBlock, nav, navBuild, pick, …).
+  (setTime, spawn, spawnAt, lookAt, tick, setSlot, gun, spawnOff, setWeather, P, zombies, animals, setBlock, nav, navBuild, pick, …).
   `dev.tick(s)` posune simulaci o `s` herních sekund bez vykreslování – v headless testu hra jinak skoro stojí.
 
 ## Princip hry a žebříček
@@ -21,6 +21,8 @@
   Hra každých 30 s posílá `/api/beat` (odehraný čas, noci, zabití). Server připíše nejvýš skutečně uplynulý čas (max. 180 s na hlášení)
   a výsledek odmítne, když noci nebo zabití neodpovídají odehranému času (`advance()`). Plná ochrana to není – klient je pořád autorita.
 - Trénink (testovací režim) se do žebříčku nepočítá.
+- Hráč začíná s pistolí (`IT[122]`, zásobník 12) a 48 náboji (`IT[123]`: 12 v zásobníku + 36 v batohu). Stav zásobníku je `gunMag` (ukládá se jako `gm`).
+- Procedurální textury mají 512 px (`TX`, `TK` = násobek proti původním 256 px – pixelové rozměry v `genTextures` násob `K`).
 
 ## Mapa modulů
 | soubor | obsah |
