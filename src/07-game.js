@@ -392,7 +392,7 @@ function frame(now){
 
 /* ================= start ================= */
 setTimeout(async()=>{
- try{const models=SDFQ.start();await loadCustom();initGfx();
+ try{const models=SDFQ.start();await Promise.all([loadCustom(),loadModels()]);initGfx();
   const sv=readSave();if(sv&&sv.seed!==undefined&&sv.dm){buildWorld(sv.seed,sv);fresh=false}else buildWorld((Math.random()*1e9)|0,null);
   $('#loading').textContent='Připravuji modely…';await models;console.log('modely (SDF):',Math.round(SDFQ.ms),'ms');for(const k of['ro','ir'])if(OBJM[k])OBJM[k].geometry=SDFQ.get('rock');vmInit();
   $('#loading').hidden=true;state='menu';showMenu();

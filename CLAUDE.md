@@ -46,6 +46,13 @@ Při změně generátoru světa nebo formátu uložení zvyš klíč uložení (
 - Ruka a předmět v ruce se kreslí ve **druhém průchodu** (vrstva 1, vlastní hloubkový buffer) – `renderFrame()` v `06`. Nové předměty v ruce projdou `vmLayer()`.
 - Náhled modelů zblízka: `python tools/models_preview.py` (sekce `ONLY=vm,zombie,animal,world`, `DETAIL=1` jen detaily ruky, `THREE_LOCAL=…` bez přístupu na cdnjs).
 
+## Vlastní 3D modely (.glb)
+- Petr dodává modely z Meshy (.glb, ~10 MB). Zmenši je `tools/optimize_glb.sh vstup.glb assets/models/<slot>.glb [ratio] [textura]`
+  (cíl ~1–2 MB, desítky tisíc trojúhelníků) a ulož do `assets/models/`. Bez meshopt/draco – GLTFLoader (r128) je vložený z `src/vendor/`.
+- Sloty jsou v `MSLOTS` (`06-fx-weather-assets.js`), načítá `loadModels()` při startu do `GLB[slot]` (vycentrovaná a zmenšená šablona).
+  Kde model chybí, zůstává procedurální/SDF verze – proto vždy jen `if(GLB.x)…else původní kód`.
+- Hotovo: `car` (vraky aut v `03-render.js`).
+
 ## Spolupráce s Gemini CLI
 Gemini CLI je nainstalované (`gemini`). Používej ho jako **druhého člena týmu** pro tyto věci:
 

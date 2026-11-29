@@ -108,6 +108,22 @@ async function loadFolder(){if(location.protocol==='file:')return;const ft=(u)=>
   ...SSLOTS.map(async([k])=>{for(const ext of['mp3','ogg','wav']){const b=await ft(`assets/sounds/${k}.${ext}`);if(b&&b.size>100&&!/html/.test(b.type)){CUSTOM.snd[k]=b;break}}})])}
 async function loadCustom(){try{await loadFolder()}catch(e){}try{const all=await Promise.race([idbAll(),new Promise((_,rej)=>setTimeout(()=>rej('t'),2500))]);
  for(const k in all){const v=all[k];if(k.startsWith('t:')){try{const bm=await createImageBitmap(v);const c=mkCanvas(512),g=c.getContext('2d');g.drawImage(bm,0,0,512,512);CUSTOM.tex[k.slice(2)]=c}catch(e){}}else if(k.startsWith('s:'))CUSTOM.snd[k.slice(2)]=v}}catch(e){}}
+/* vlastní 3D modely: assets/models/<slot>.glb (např. z Meshy, zmenšené přes tools/optimize_glb.sh). Chybí-li soubor, zůstane procedurální model.
+   Model se při načtení vycentruje (střed v X/Z, spodek na y=0) a zmenší tak, aby delší vodorovný rozměr byl `len` metrů.
+   `axis:'x'` = delší strana modelu má po úpravě ležet v ose X (případně se otočí o 90°). Použití: GLB.car → šablona (Group), kopie přes glbClone(). */
+const MSLOTS={car:{n:'Vrak auta',len:4.3,axis:'x'}};
+const GLB={};
+function prepGLB(root,o){root.updateMatrixWorld(true);let box=new THREE.Box3().setFromObject(root);const sz=box.getSize(new THREE.Vector3());
+ const wrap=new THREE.Group();wrap.add(root);if(o.axis==='x'&&sz.z>sz.x){root.rotation.y=Math.PI/2;wrap.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(wrap);box.getSize(sz)}
+ const k=o.len/Math.max(sz.x,sz.z),c=box.getCenter(new THREE.Vector3());root.scale.multiplyScalar(k);root.position.set(-c.x*k,-box.min.y*k,-c.z*k);
+ const aniso=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ wrap.traverse(m=>{if(!m.isMesh)return;m.castShadow=m.receiveShadow=true;const mt=m.material;if(mt){for(const t of['map','normalMap','roughnessMap','metalnessMap','aoMap'])if(mt[t])mt[t].anisotropy=aniso}});
+ wrap.userData.size=new THREE.Vector3(sz.x*k,sz.y*k,sz.z*k);return wrap}
+// kopie šablony: sdílí geometrii; `tint` = vlastní kopie materiálu se změněnou barvou (vrací se v userData.mats kvůli dispose)
+function glbClone(tpl,tint){const g=tpl.clone(true);g.userData.mats=[];if(tint)g.traverse(m=>{if(m.isMesh){m.material=m.material.clone();m.material.color.copy(tint);g.userData.mats.push(m.material)}});return g}
+async function loadModels(){if(location.protocol==='file:'||!THREE.GLTFLoader)return;const ld=new THREE.GLTFLoader();
+ await Promise.race([Promise.all(Object.keys(MSLOTS).map(k=>new Promise(res=>ld.load(`assets/models/${k}.glb`,g=>{try{GLB[k]=prepGLB(g.scene,MSLOTS[k])}catch(e){console.warn('model',k,e)}res()},undefined,()=>res())))),
+  new Promise(r=>setTimeout(r,20000))]);console.log('modely (glb):',Object.keys(GLB).join(', ')||'žádné')}
 // Volá se PŘED genTextures(): vlastní textura „zamkne" svůj slot, takže procedurální generátor ji nepřepíše
 // a odvozené textury (dveře a kostra z prken, skříňka z podlahy) vzniknou už z vlastního obrázku.
 function applyCustomTex(){for(const k in CUSTOM.tex){const c=CUSTOM.tex[k];Object.defineProperty(TEXC,k,{get:()=>c,set(){},enumerable:true,configurable:true})}}

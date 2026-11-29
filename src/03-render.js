@@ -206,9 +206,14 @@ function buildObjGeos(){
  place(irons,['ir'],(o,i)=>{tmpQ.setFromEuler(tmpE.set(o.x%1,o.z,o.x%2));tmpM.compose(tmpP.set(o.x,o.y,o.z),tmpQ,tmpS.set(o.r,o.r*.75,o.r*1.1));OBJM.ir.setMatrixAt(i,tmpM)});
  tufts.forEach((t,i)=>{tmpQ.setFromEuler(tmpE.set(0,t.rot,0));tmpM.compose(tmpP.set(t.x,t.y,t.z),tmpQ,tmpS.set(t.s,t.s*(.8+((t.x*3.1)%1)*.5),t.s));OBJM.tu.setMatrixAt(i,tmpM);OBJM.tu.setColorAt(i,col.setHSL(.2+((t.z*2.3)%1)*.07,.4,.5+((t.x*1.3)%1)*.2))});
  for(const k in OBJM){if(OBJM[k].instanceColor)OBJM[k].instanceColor.needsUpdate=true}
- // auta – vraky sedanů: profil karoserie s podběhy, okna (část rozbitých), nárazníky, světla; některým chybí kolo
- const CG=carGeos(),rustT=mkTex(TEXC.rust,.5),rustN=std('rust').normalMap;
- for(const o of objs.filter(o=>o.t==='car')){const r=rng(o.id*7919+13),g=new THREE.Group();
+ // auta – vraky sedanů (vlastní .glb model, jinak procedurální): profil karoserie s podběhy, okna (část rozbitých), nárazníky, světla; některým chybí kolo
+ if(GLB.car)for(const o of objs.filter(o=>o.t==='car')){const r=rng(o.id*7919+13);
+  // vlastní model (assets/models/car.glb): jemně obarvený podle o.col, mírně natočený a nakloněný, aby vraky nevypadaly jako kopie
+  const tint=new THREE.Color(o.col).lerp(new THREE.Color(1,1,1),.72);tint.multiplyScalar((.88+r()*.2)/Math.max(tint.r,tint.g,tint.b));
+  const g=new THREE.Group(),m=glbClone(GLB.car,tint);m.rotation.set((r()-.5)*.03,0,(r()-.5)*.04);g.add(m);g.userData.paint={dispose:()=>m.userData.mats.forEach(x=>x.dispose())};
+  g.rotation.y=o.rot;g.position.set(o.x,o.y-.04,o.z);scene.add(g);o.mesh=g;OBJM['car'+o.id]=g}
+ const CG=GLB.car?null:carGeos(),rustT=GLB.car?null:mkTex(TEXC.rust,.5),rustN=GLB.car?null:std('rust').normalMap;
+ if(!GLB.car)for(const o of objs.filter(o=>o.t==='car')){const r=rng(o.id*7919+13),g=new THREE.Group();
   const paint=carPaint(lin(o.col).multiplyScalar(.75+r()*.35),rustT,rustN,.1+r()*.22);g.userData.paint=paint;
   const add=(geo,mat,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);g.add(m);return m};
   add(CG.body,paint);for(const sd of[-1,1])for(const x of[-.3,.96])add(CG.seam,CG.dark,x,.68,sd*.902);

@@ -18,6 +18,7 @@ function build() {
   const js = ORDER.map(f => `/* ===== ${f} ===== */\n` + fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n');
   const out = head +
     '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>\n' +
+    '<script>\n' + fs.readFileSync(path.join(SRC, 'vendor', 'GLTFLoader.js'), 'utf8') + '\n</script>\n' +   // načítání .glb modelů (Three r128)
     '<script>\n{\n' + js + '\n}\n</script>\n</body>\n</html>\n';
   try { new Function(js); } catch (e) { console.error('✗ Syntaktická chyba:', e.message); return false; }
   fs.writeFileSync(path.join(__dirname, 'index.html'), out);
