@@ -132,6 +132,7 @@ function drawMap(){const cv=$('#mapc'),S=cv.width,g=cv.getContext('2d'),k=S/WX;g
  g.fillStyle='rgba(10,11,12,.9)';for(let z=0;z<EXN;z++)for(let x=0;x<EXN;x++)if(!explored[z*EXN+x])g.fillRect(Math.round(x*4*k),Math.round(z*4*k),Math.round((x+1)*4*k)-Math.round(x*4*k),Math.round((z+1)*4*k)-Math.round(z*4*k));
  g.font='600 15px "Barlow Condensed",sans-serif';g.fillStyle='#ebe5d6';g.textAlign='center';for(const q of pois){const ex=clamp(Math.floor(q.x/4),0,EXN-1),ez=clamp(Math.floor((q.z+6)/4),0,EXN-1);if(explored[ez*EXN+ex])g.fillText(q.n,q.x*k,q.z*k)}
  if(bed){g.fillStyle='#8fbf5a';g.fillRect(bed.x*k-5,bed.z*k-3,10,6)}
+ if(camp){g.strokeStyle='rgba(216,176,42,.9)';g.lineWidth=2;g.setLineDash([5,4]);g.beginPath();g.arc(camp.x*k,camp.z*k,CAMP_R*k,0,6.3);g.stroke();g.setLineDash([]);g.fillStyle='#d8b02a';g.fillRect(camp.x*k-5,camp.z*k-5,10,10)}
  g.save();g.translate(P.pos.x*k,P.pos.z*k);g.rotate(-P.yaw);g.fillStyle='#c8242b';g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();g.moveTo(0,-9);g.lineTo(6,7);g.lineTo(0,3);g.lineTo(-6,7);g.closePath();g.fill();g.stroke();g.restore()}
 function toggleMap(){mapOpen=!mapOpen;$('#map').hidden=!mapOpen;if(mapOpen){if(!mapBase)buildMapBase();drawMap()}}
 

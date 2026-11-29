@@ -1,5 +1,5 @@
 /* ================= bloky, předměty, recepty ================= */
-const PLANKS=1,STONEW=2,REINF=3,SPIKES=4,FIRE=5,BRICK=6,PLASTER=7,FLOOR=8,ROOF=9,GLASS=10,CRATE=11,CONCRETE=12,FRAME=13,DOOR=14,DOORT=15,BEDROLL=16,TORCH=17,CABINET=18,FRIDGE=19,TRASH=20;
+const PLANKS=1,STONEW=2,REINF=3,SPIKES=4,FIRE=5,BRICK=6,PLASTER=7,FLOOR=8,ROOF=9,GLASS=10,CRATE=11,CONCRETE=12,FRAME=13,DOOR=14,DOORT=15,BEDROLL=16,TORCH=17,CABINET=18,FRIDGE=19,TRASH=20,SCAF=21,SANDB=22,PALIS=23,GABION=24,WIRE=25,CAMP=26;
 const BLK={
  1:{n:'Dřevěný blok',tex:'planks',hard:2,hp:10,tool:'axe',drop:[[100,2]],d:'Základní stavební blok. Zombík ho prokouše zhruba za 10 s.'},
  2:{n:'Kamenná zeď',tex:'stonewall',hard:4,hp:22,tool:'pick',drop:[[101,3]],d:'Pevná zeď na první krvavý měsíc.'},
@@ -21,17 +21,24 @@ const BLK={
  18:{n:'Kuchyňská skříňka',tex:'cabinet',hard:2,hp:8,tool:'axe',drop:[[100,2]],loot:'kitchen',size:.92,search:1},
  19:{n:'Lednice',tex:'fridge',hard:4,hp:14,tool:'pick',drop:[[104,2]],loot:'fridge',size:.92,search:1},
  20:{n:'Pytel s odpadky',kind:'bag',solid:false,hard:.4,hp:1,drop:[],loot:'trash',search:1},
+ // stavby z kola staveb (08-build.js)
+ 21:{n:'Lešení',tex:'scaff',cutout:true,hard:1,hp:6,tool:'axe',drop:[],d:'Staveniště. Dostav ho kladivem (levé tlačítko).'},
+ 22:{n:'Pytle s pískem',tex:'sandbag',hard:2,hp:18,tool:'shovel',drop:[[103,1]]},
+ 23:{n:'Palisáda',tex:'palis',hard:2.5,hp:16,tool:'axe',drop:[[100,2]]},
+ 24:{n:'Gabion',tex:'gabion',hard:4,hp:30,tool:'pick',drop:[[101,2]]},
+ 25:{n:'Ostnatý drát',kind:'wire',solid:false,hard:.8,hp:12,drop:[[104,1]],d:'Zpomalí a poraní zombíky, kteří jím projdou.'},
+ 26:{n:'Stavební tábor',tex:'camp',size:.92,hard:2,hp:30,tool:'axe',drop:[[26,1]],d:'Polož ho a kolem vznikne stavební zóna (14 m). E otevře zásoby. Velké stavby z kola staveb jdou jen v zóně.'},
 };
 const UPG={13:[PLANKS,[[100,4]]],1:[STONEW,[[101,4],[103,2]]],2:[CONCRETE,[[101,4],[103,3]]],12:[REINF,[[104,3]]]};
-const REPMAT={13:100,1:100,2:101,12:101,3:104,14:100,15:100,6:101,7:101,8:100,9:100};
-const LOOT={crate:[[113,1,24],[112,1,20],[110,2,14],[109,1,16],[104,2,16],[118,4,10],[105,3,8],[114,1,3],[119,1,2],[107,1,6],[17,3,8],[121,1,2],[123,8,12]],
+const REPMAT={13:100,1:100,2:101,12:101,3:104,14:100,15:100,6:101,7:101,8:100,9:100,22:103,23:100,24:101,25:104,26:100};
+const LOOT={crate:[[113,1,24],[112,1,20],[110,2,14],[109,1,16],[104,2,16],[118,4,10],[105,3,8],[114,1,3],[119,1,2],[107,1,6],[17,3,8],[121,1,2],[124,1,1],[123,8,12]],
  kitchen:[[113,1,30],[110,2,24],[112,1,18],[105,2,10],[107,1,6],[17,2,6]],fridge:[[112,2,30],[113,1,20],[106,2,14],[108,1,6],[111,1,10]],
  trash:[[102,3,26],[123,3,5],[110,1,20],[104,1,18],[100,2,14],[113,1,6],[109,1,6]]};
 for(const k in BLK){const b=BLK[k];b.kind=b.kind||'cube';if(b.solid===undefined)b.solid=true}
 const IT={
  1:{n:BLK[1].n,place:1,stack:99,d:BLK[1].d},2:{n:BLK[2].n,place:2,stack:99,d:BLK[2].d},3:{n:BLK[3].n,place:3,stack:99,d:BLK[3].d},
  4:{n:BLK[4].n,place:4,stack:99,d:BLK[4].d},5:{n:BLK[5].n,place:5,stack:10,d:BLK[5].d},12:{n:BLK[12].n,place:12,stack:99,d:BLK[12].d},
- 13:{n:BLK[13].n,place:13,stack:99,d:BLK[13].d},14:{n:BLK[14].n,place:14,stack:10,d:BLK[14].d},16:{n:BLK[16].n,place:16,stack:5,d:BLK[16].d},17:{n:BLK[17].n,place:17,stack:50,d:BLK[17].d},
+ 13:{n:BLK[13].n,place:13,stack:99,d:BLK[13].d},26:{n:BLK[26].n,place:26,stack:1,d:BLK[26].d},14:{n:BLK[14].n,place:14,stack:10,d:BLK[14].d},16:{n:BLK[16].n,place:16,stack:5,d:BLK[16].d},17:{n:BLK[17].n,place:17,stack:50,d:BLK[17].d},
  100:{n:'Dřevo',stack:200,d:'Z kácení stromů. Na nástroje, bloky a oheň.'},
  101:{n:'Kámen',stack:200,d:'Z balvanů a skal. Krumpáč ho těží rychleji.'},
  102:{n:'Rostlinné vlákno',stack:200,d:'Sbírej trávu levým tlačítkem. Na obvazy, luk a nástroje.'},
@@ -55,12 +62,14 @@ const IT={
  120:{n:'Železný krumpáč',stack:1,tool:{pick:5,shovel:1.5},dmg:8,d:'5× rychlejší na kámen, rudu a beton.',model:'pick'},
  122:{n:'Pistole',stack:1,gun:{mag:12,dmg:26,cd:.18,reload:1.5,spread:.028,range:90},model:'pistol',d:'Levé tlačítko střílí, pravé míří, R přebíjí. Zásobník na 12 nábojů. Výstřel přiláká zombíky z daleka.'},
  123:{n:'Náboj 9 mm',stack:200,d:'Střelivo do pistole. Najdeš ho v bednách a odpadcích, nebo vyrobíš u ohně.'},
- 121:{n:'Kladivo',stack:1,hammer:1,dmg:7,d:'Levé tlačítko opravuje bloky, držení pravého je vylepšuje. Poškození 7.',model:'hammer'},
+ 121:{n:'Kamenné kladivo',stack:1,hammer:1,dmg:7,d:'Levé tlačítko opravuje a dostavuje, držení pravého vylepšuje bloky. Q = kolo staveb (pytle, drát, bodce). Poškození 7.',model:'hammer'},
+ 124:{n:'Železné kladivo',stack:1,hammer:2,dmg:9,d:'Staví a vylepšuje rychleji. V zóně tábora odemkne palisády, bránu a gabiony. Poškození 9.',model:'hammer'},
+ 125:{n:'Stavební kladivo',stack:1,hammer:3,dmg:11,d:'Nejrychlejší stavění. V zóně tábora odemkne betonové zdi. Poškození 11.',model:'hammer'},
 };
 const RECIPES=[
  {o:114,n:1,i:[[101,3],[100,2],[102,2]]},{o:115,n:1,i:[[101,3],[100,3],[102,2]]},{o:116,n:1,i:[[100,4]]},
  {o:117,n:1,i:[[100,4],[102,6]]},{o:118,n:6,i:[[100,1],[101,2],[102,1]]},{o:109,n:1,i:[[102,4]]},
- {o:121,n:1,i:[[100,3],[101,3],[102,2]]},{o:13,n:1,i:[[100,2]]},{o:14,n:1,i:[[100,6]]},{o:4,n:2,i:[[100,4]]},{o:5,n:1,i:[[101,6],[100,3]]},
+ {o:121,n:1,i:[[100,3],[101,3],[102,2]]},{o:26,n:1,i:[[100,12],[101,8],[102,6]]},{o:124,n:1,i:[[104,4],[100,2]]},{o:125,n:1,i:[[104,10],[100,3],[102,4]],fire:1},{o:13,n:1,i:[[100,2]]},{o:14,n:1,i:[[100,6]]},{o:4,n:2,i:[[100,4]]},{o:5,n:1,i:[[101,6],[100,3]]},
  {o:17,n:2,i:[[100,1],[102,1]]},{o:123,n:4,i:[[104,1],[101,2]],fire:1},{o:119,n:1,i:[[104,4],[100,1]]},{o:120,n:1,i:[[104,5],[100,2]]},
  {o:107,n:1,i:[[106,1]],fire:1},{o:108,n:1,i:[[106,1],[105,3]],fire:1},{o:112,n:1,i:[[111,1]],fire:1},
 ];
@@ -95,7 +104,8 @@ function drawIcon(id){
   case 118:L(2,'#9a7a4a',[[6,26],[24,8]]);poly('#777',[[24,8],[29,3],[26,10]]);L(2,'#d8d0c0',[[6,26],[4,22]]);L(2,'#d8d0c0',[[6,26],[10,28]]);break;
   case 119:L(4,'#2b2b2f',[[6,28],[11,22]]);poly('#c9d0d8',[[11,21],[26,4],[28,7],[14,24]]);L(1,'#fff',[[13,20],[26,5]]);break;
   case 120:L(3,'#6e4b2b',[[8,28],[21,9]]);L(4,'#c9d0d8',[[5,11],[13,6],[21,6],[28,12]]);break;
-  case 121:L(3,'#6e4b2b',[[9,29],[19,9]]);g.save();g.translate(19,8);g.rotate(.45);g.fillStyle='#8c8c90';g.fillRect(-8,-4,16,8);g.fillStyle='#6c6c70';g.fillRect(4,-4,4,8);g.restore();break;
+  case 121:case 124:case 125:{const hd=id===121?['#8c8c90','#6c6c70']:id===124?['#5d636b','#3e434a']:['#c9a227','#3a3d42'];L(3,id===125?'#2b2b2f':'#6e4b2b',[[9,29],[19,9]]);g.save();g.translate(19,8);g.rotate(.45);g.fillStyle=hd[0];g.fillRect(-8,-4,16,8);g.fillStyle=hd[1];g.fillRect(4,-4,4,8);g.restore();break}
+  case 25:g.strokeStyle='#8d918f';g.lineWidth=1.3;for(let k=0;k<7;k++){g.beginPath();g.ellipse(6+k*3.3,18,3.2,8,.25,0,6.3);g.stroke()}L(2,'#5e3e22',[[4,29],[4,9]]);L(2,'#5e3e22',[[28,29],[28,9]]);break;
   case 122:g.save();g.translate(16,16);g.rotate(-.12);poly('#2b2d30',[[-13,-9],[12,-9],[12,-2],[-13,-2]]);g.fillStyle='#4a4d52';g.fillRect(-12,-8,23,1.5);g.fillStyle='#111';g.fillRect(10,-7,2,3);
    poly('#1e1f21',[[-12,-2],[6,-2],[6,1],[-1,1],[-3,11],[-11,11],[-9,1],[-12,1]]);g.strokeStyle='#1e1f21';g.lineWidth=1.6;g.beginPath();g.arc(1,2,3.2,0,Math.PI);g.stroke();
    g.fillStyle='#3a3c40';for(let k=0;k<4;k++)g.fillRect(-10+k*1.3,1+k*2.2,4.5,.8);g.restore();break;

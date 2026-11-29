@@ -246,6 +246,8 @@ function updZombies(dt){
   let spd=(run?(bm?4.4:4.0):1.25)*z.spd;
   const fx=Math.floor(z.pos.x),fz=Math.floor(z.pos.z),fy=Math.floor(z.pos.y+.1);
   if(B(fx,fy,fz)===SPIKES){spd*=.4;z.hp-=22*dt;damageBlock(fx,fy,fz,dt*1.3);z.flash=.05;if(z.hp<=0){killZombie(z);continue}}
+  else if(B(fx,fy,fz)===WIRE){spd*=.25;z.tangle=.7;z.hp-=12*dt;damageBlock(fx,fy,fz,dt*.6);z.flash=.04;if(z.hp<=0){killZombie(z);continue}}
+  else if(z.tangle>0){z.tangle-=dt;spd*=.55}// zamotaný v drátu ještě chvíli kulhá
   let dirx,dirz;
   if(chase){const nd=dist>2.5?navDir(z):null;if(nd){dirx=nd[0];dirz=nd[1]}else{dirx=dx/dist;dirz=dz/dist}if(z.side){const s=z.side>0?1:-1;const nx=dirx*.3-dirz*s,nz=dirz*.3+dirx*s,l=Math.hypot(nx,nz);dirx=nx/l;dirz=nz/l;z.side-=Math.sign(z.side)*dt;if(Math.abs(z.side)<.05)z.side=0}}
   else{z.wT-=dt;if(z.wT<=0){z.wander+=Math.random()*2-1;z.wT=2+Math.random()*4}dirx=Math.cos(z.wander);dirz=Math.sin(z.wander);spd*=.4}

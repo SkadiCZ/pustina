@@ -35,12 +35,20 @@
 | `05-animals-xp-map.js` | jeleni a králíci, XP/úrovně/dovednosti (`perks`), mapa s odhalováním, okolní zvuky a kroky |
 | `06-fx-weather-assets.js` | PBR materiály s normálovými mapami (`std()`), post-processing (barvy, vinětace, zrnění), počasí, krev, vlastní textury a zvuky (IndexedDB + složka `assets/`) |
 | `07-game.js` | syntetické zvuky `sfx()`, inventář a výroba, interakce (E), kladivo, čas a obloha, HUD, ovládání, ukládání (`localStorage`, klíč `pustina-save-v5`), hlavní smyčka |
+| `08-build.js` | **stavění ve stylu Wardogs**: stavební tábor (zóna `CAMP_R` 14 m, zásoby materiálu, panel `#camp`), kolo staveb (Q s kladivem, `#wheel`), šablony `PREFABS`, náhled (duch) s přichytáváním na konce zdí a dorovnáním svahu, staveniště z lešení (`SCAF`) dostavované kladivem (`buildHit`, cena `BCOST`, pracnost `BWORK`), rozebírání (vrací 50 %), ukládání `bd` |
 
 Svět: 384 × 384 m (`WC`=24 kusů po 16 m). Městečko uprostřed, 2–3 vesnice spojené silnicemi (`road()` – oblouk, vyhlazená výška, zářezy/náspy),
 benzínka u silnice, farma s polem, 10 chatek; jména míst pro mapu v `pois`. Příroda je v oblastech 64×64 m (`REG`, `updRegions()` v `03`):
 vzdálené oblasti za mlhou (`REG_FAR`) a mimo výhled se nekreslí, stíny vrhají jen oblasti u hráče, vzdálené balvany mají hrubší síť (`rock-lo`).
 
 Při změně generátoru světa nebo formátu uložení zvyš klíč uložení (`SAVE_KEY`), jinak se staré hry rozbijí.
+
+## Stavění (08-build.js)
+- Kladiva mají úroveň `IT[..].hammer`: 1 kamenné (121), 2 železné (124), 3 stavební (125). Úroveň určuje, které šablony jdou postavit, a rychlost stavění i vylepšování.
+- Šablona: `PREFABS.klíč = {n, tier, camp, w, follow, cells:grid([...řádky odspodu...], {znak:blok}), icon, d}`. `camp:1` = jen v zóně tábora, `follow:1` = každý sloupec kopíruje terén (drát, bodce), jinak se zeď dorovná výplní (až 2 bloky) nebo zapustí do svahu (1 blok).
+- Nová stavba = položka v `PREFABS` + cena a pracnost bloku v `BCOST`/`BWORK` (a případně nový blok v `BLK` s texturou v `genTextures`). Kolo i panel tábora se doplní samy.
+- Hotové stavby jsou obyčejné bloky; `builds` (Map id → {pf, c:[[index bloku, typ]], w, sx, sz, y, R}) a `cellBuild` (index → id) slouží jen k dostavění, přichytávání a rozebírání.
+- Tábor je blok `CAMP`; když ho zničí zombíci, zásoby zmizí (`campRemoved`), když ho hráč vytěží, vrátí se do batohu (`campRefund`).
 
 ## Modely (SDF)
 - Modelová funkce vrací `SDF.model([{s:tvar,k:hladkost,tag:oblast,bone:kost,sub:odečíst}],{disp,dispMax})`. Registruje se `SDFQ.fn(fce)` a úloha `SDFQ.add(klíč,{fn,args,cell,opt})`;

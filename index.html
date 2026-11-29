@@ -131,6 +131,20 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
 .big{font-family:'Black Ops One',sans-serif;font-size:clamp(44px,7vw,80px);line-height:1;color:var(--blood)}
 @media (max-width:900px){#inv .wrap{grid-template-columns:minmax(0,1fr)}#bag{grid-template-columns:repeat(9,minmax(0,1fr))}#bag .slot{width:auto;aspect-ratio:1;height:auto}}
 @media (max-width:640px){.slot{width:36px;height:36px}.slot img{width:26px;height:26px}#stats{width:46vw}.bar{grid-template-columns:44px 1fr 26px;font-size:13px}#itemName{bottom:62px}.screen{background:rgba(8,9,10,.82)}}
+#build{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-left:3px solid #d8b02a;padding:3px 12px;font-weight:600;font-size:15px;text-align:center;white-space:nowrap;text-shadow:0 1px 2px #000}
+#build b{color:#e8c95a}#build i{font-style:normal}#build i.no{color:#ff7b7b}#build i.ok{color:#9fd38a}
+#wheel{position:absolute;left:50%;top:50%;width:0;height:0}
+#wheel::before{content:'';position:absolute;left:-206px;top:-206px;width:412px;height:412px;border-radius:50%;background:radial-gradient(circle,rgba(10,11,12,.93) 94px,rgba(216,176,42,.35) 95px,rgba(216,176,42,.35) 96px,rgba(14,15,17,.84) 97px,rgba(14,15,17,.84) 196px,transparent 197px)}
+#wheel .wi{position:absolute;width:86px;margin:-40px 0 0 -43px;display:grid;justify-items:center;gap:2px;padding:6px 2px 4px;border:1px solid transparent;font-weight:600;font-size:13px;line-height:1.1;text-align:center;text-shadow:0 1px 2px #000}
+#wheel .wi img{width:40px;height:40px;image-rendering:pixelated}
+#wheel .wi.on{border-color:#d8b02a;background:rgba(216,176,42,.16)}#wheel .wi.lock{opacity:.42}
+#wheel .wi.dis img{filter:sepia(1) hue-rotate(-40deg) saturate(3)}
+#wcen{position:absolute;left:-84px;top:-70px;width:168px;height:140px;display:grid;align-content:center;gap:3px;text-align:center;font-size:13px;color:var(--mute);line-height:1.2}
+#wcen b{font-family:'Black Ops One',sans-serif;font-weight:400;font-size:18px;color:var(--bone);line-height:1.05}#wcen .cost{color:var(--bone)}#wcen .lk{color:#ff7b7b;font-weight:700}
+.cwrap{width:min(760px,100%);display:grid;gap:10px;max-height:calc(100vh - 60px);overflow:auto}.cwrap h3{font-family:'Black Ops One',sans-serif;font-weight:400;font-size:22px;margin:8px 0 0}
+#campMats,#campList{display:grid;gap:6px}.cbtn{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.cbtn button{font-size:15px;padding:4px 10px;min-height:36px}.rec small .cn{display:inline;font-size:15px;color:var(--bone)}
+#campList .rec u{margin:0;white-space:nowrap}
+@media (max-width:640px){#campMats .rec{grid-template-columns:40px minmax(0,1fr)}.cbtn{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){#hurt,#bloodv,.bar i b{transition:none}}
 </style>
 </head>
@@ -153,6 +167,8 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
     <div class="xp"><i><b id="xpb"></b></i><span id="xpl">Úroveň 1</span></div>
   </div>
   <div id="itemName"></div>
+  <div id="build" hidden></div>
+  <div id="wheel" hidden><div class="items"></div><div id="wcen"></div></div>
   <div id="hotbar"></div>
   <div id="ammo" hidden><small>PISTOLE · R PŘEBÍT</small><b>12</b> <span>/ 36</span></div>
   <div id="hint" hidden>Klikni do hry pro ovládání myší</div>
@@ -185,7 +201,8 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
       <b>1–9, kolečko</b><span>výběr na opasku</span>
       <b>E</b><span>prohledat, otevřít dveře · jinak batoh</span>
       <b>Tab</b><span>batoh, výroba a dovednosti</span>
-      <b>R</b><span>přebít pistoli</span>
+      <b>R</b><span>přebít pistoli · s kladivem otočit stavbu</span>
+      <b>Q</b><span>s kladivem v ruce: kolo staveb (pytle, drát, palisády, brána, zdi) – pohni myší a pusť</span>
       <b>L / M</b><span>baterka / mapa</span>
       <b>F</b><span>napít se z vody / nabrat ji do sklenice</span>
       <b>C</b><span>plížení</span>
@@ -242,6 +259,12 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
  <p class="note">Zkopíruj prompt, vlož ho do Gemini (nebo jiného generátoru obrázků) a výsledný obrázek sem nahraj. Hra z něj sama dopočítá reliéf. Zvuky nahraj jako MP3, OGG nebo WAV.</p>
  <div id="alist"></div><p class="note" id="anote"></p>
  <div class="btns"><button class="main" id="bAssetsApply">Použít a restartovat</button><button id="bAssetsBack">Zpět</button></div></div></div>
+<div class="screen center" id="camp" hidden><div class="mapwrap cwrap">
+ <div class="invhead"><h2>Stavební tábor</h2><span>E nebo Esc zavře</span></div>
+ <p class="note">Stavby v zóně tábora (14 m, žlutý kruh na mapě) berou materiál nejdřív odsud, potom z batohu. Kolo staveb otevřeš klávesou Q s kladivem v ruce. Když tábor zničí zombíci, zásoby v něm jsou pryč – když ho rozebereš sekerou, dostaneš je zpět.</p>
+ <div id="campMats"></div>
+ <h3>Stavby</h3><div id="campList"></div>
+ <div class="btns"><button class="main" id="bCampClose">Zavřít</button></div></div></div>
 <div class="screen center" id="map" hidden><div class="mapwrap"><div class="invhead"><h2>Mapa</h2><span>M nebo Esc zavře</span></div><canvas id="mapc" width="640" height="640"></canvas></div></div>
 <div id="hand" hidden></div>
 <div id="loading">Generuji pustinu…</div>
@@ -4123,6 +4146,36 @@ function genTextures(){
   const n=nfbm(S,4,4,6,251);TEXC.cloud=paint(S,(x,y,i)=>{const a=smooth(.48,.78,n[i]);return[255,255,255,a*230]})}
  {// spací pytel
   const n=nfbm(S,4,4,4,261);TEXC.bedroll=paint(S,(x,y,i)=>{let v=n[i];let col=[70+v*40,84+v*40,52+v*24];if(y%(32*K)<3*K)col=col.map(q=>q*.6);return col})}
+ {// pytle s pískem: řady oblých pytlů z pytloviny, špína a zaprášené spáry
+  const n=nfbm(S,6,6,4,271),m=nfbm(S,10,10,3,272),r=rng(273),rows=4,rh=S/rows,bw=S/2,J=[];for(let k=0;k<rows*2;k++)J.push([(r()-.5)*.08,(r()-.5)*18]);
+  TEXC.sandbag=paint(S,(x,y,i)=>{const row=Math.floor(y/rh),off=row%2?bw/2:0,xx=(x+off)%S,col=Math.floor(xx/bw),j=J[row*2+col];
+   const u=(xx-col*bw)/bw*2-1,v=(y-row*rh)/rh*2-1+j[0],q=Math.pow(Math.pow(Math.abs(u),3.2)+Math.pow(Math.abs(v),2.4),1/3),sh=clamp(1.08-q*q*.95,0,1);
+   const wv=((x/(2*K)|0)+(y/(2*K)|0))%2?7:-7,base=mix3([118,100,68],[156,136,96],n[i]);let c=base.map(t=>t*(.28+.72*sh)+wv+j[1]);
+   c=mix3(c,[96,82,60],smooth(.55,.8,m[i])*.5);if(Math.abs(u)<.06&&v<-.55)c=c.map(t=>t*.7);return c})}
+ {// palisáda: svislé kmeny s kůrou, stínem mezi kmeny a zašpičatělými konci
+  const n=nfbm(S,40,3,3,281),m=nfbm(S,5,5,3,282),logs=4,lw=S/logs,r=rng(283),L=[];for(let k=0;k<logs;k++)L.push([.85+r()*.3,r()*20]);
+  TEXC.palis=paint(S,(x,y,i)=>{const lg=Math.floor(x/lw),u=(x-lg*lw)/lw*2-1,l=L[lg],cyl=Math.sqrt(Math.max(0,1-u*u));
+   if(cyl<.18)return[22,18,14];let v=(40+n[i]*60+l[1])*l[0];let c=[v*1.12,v*.9,v*.68].map(t=>t*(.35+.65*cyl));
+   c=mix3(c,[86,84,70],smooth(.6,.82,m[i])*.4);if(((y+lg*37*K)%(170*K))<5*K)c=c.map(t=>t*.55);return c})}
+ {// gabion: kameny za drátěnou sítí, rám z ocelových prutů
+  const vo=voronoi(S,9,291,.9),n=nfbm(S,8,8,4,292),r=rng(293),SC=vo.P.map(()=>[88+r()*60,r()*.12]);
+  const c=paint(S,(x,y,i)=>{const e=vo.e[i],s=SC[vo.id[i]];if(e<3*K)return[30,28,26];let v=s[0]+(n[i]-.5)*40;const sh=clamp(e/(14*K),0,1);v*=.55+.45*sh;return[v*(1+s[1]),v,v*(.92-s[1])]});
+  const g=c.getContext('2d'),st=S/8;g.lineCap='round';
+  for(let k=0;k<=8;k++){for(const[w,col]of[[5*K,'rgba(20,20,20,.55)'],[2.6*K,'#a7aaa8']]){g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(k*st,0);g.lineTo(k*st,S);g.moveTo(0,k*st);g.lineTo(S,k*st);g.stroke()}}
+  for(const[w,col]of[[16*K,'rgba(20,20,20,.6)'],[10*K,'#8d918f']]){g.strokeStyle=col;g.lineWidth=w;g.strokeRect(0,0,S,S)}
+  streaks(g,S,rng(294),6,[120,70,30],.35,4,12);TEXC.gabion=c}
+ {// tábor: bedna potažená olivovou plachtou se špinavými popruhy a nápisem
+  const n=nfbm(S,5,5,4,301),f=nfbm(S,96,96,1,302),m=nfbm(S,8,8,3,303);
+  const c=paint(S,(x,y,i)=>{const tw=((x+y)/(2*K)|0)%2?6:-6;let col=mix3([66,72,44],[98,104,66],n[i]).map(q=>q+tw+(f[i]-.5)*12);col=mix3(col,[70,58,40],smooth(.6,.82,m[i])*.55);return col});
+  const g=c.getContext('2d');g.fillStyle='rgba(26,24,18,.9)';g.fillRect(S*.22,0,16*K,S);g.fillRect(S*.72,0,16*K,S);g.fillRect(0,S*.12,S,10*K);g.fillRect(0,S*.84,S,10*K);
+  g.fillStyle='#8d918f';for(const x of[S*.22,S*.72])for(const y of[S*.12,S*.84])g.fillRect(x-3*K,y-3*K,22*K,16*K);
+  g.fillStyle='rgba(225,215,180,.75)';g.font=`bold ${46*K}px 'Black Ops One',sans-serif`;g.textAlign='center';g.fillText('TÁBOR',S/2,S/2+16*K);TEXC.camp=c}
+ {// lešení (staveniště): ocelové trubky se žlutými pruhy, zbytek průhledný
+  const c=mkCanvas(),g=c.getContext('2d'),t=9*K,e=14*K;
+  const tube=(x0,y0,x1,y1)=>{for(const[w,col]of[[t+4*K,'rgba(15,15,15,.9)'],[t,'#7d8284'],[t*.35,'#b8bcbc']]){g.strokeStyle=col;g.lineWidth=w;g.lineCap='butt';g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke()}};
+  tube(e,0,e,S);tube(S-e,0,S-e,S);tube(0,e,S,e);tube(0,S-e,S,S-e);tube(e,S-e,S-e,e);
+  g.save();g.beginPath();g.rect(0,S*.46,S,S*.08);g.clip();for(let k=-S;k<S*2;k+=26*K){g.fillStyle='#d8b02a';g.beginPath();g.moveTo(k,S*.46);g.lineTo(k+13*K,S*.46);g.lineTo(k+13*K-S*.08,S*.54);g.lineTo(k-S*.08,S*.54);g.fill()}g.restore();
+  g.fillStyle='#d8b02a';for(const[x,y]of[[e,e],[S-e,e],[e,S-e],[S-e,S-e]]){g.beginPath();g.arc(x,y,t*.9,0,6.3);g.fill()}TEXC.scaff=c}
 }
 
 /* ===== 01b-sdf.js ===== */
@@ -4283,7 +4336,7 @@ const SDF_toGeo=d=>{const g=new THREE.BufferGeometry();g.setAttribute('position'
 
 /* ===== 02-defs-world.js ===== */
 /* ================= bloky, předměty, recepty ================= */
-const PLANKS=1,STONEW=2,REINF=3,SPIKES=4,FIRE=5,BRICK=6,PLASTER=7,FLOOR=8,ROOF=9,GLASS=10,CRATE=11,CONCRETE=12,FRAME=13,DOOR=14,DOORT=15,BEDROLL=16,TORCH=17,CABINET=18,FRIDGE=19,TRASH=20;
+const PLANKS=1,STONEW=2,REINF=3,SPIKES=4,FIRE=5,BRICK=6,PLASTER=7,FLOOR=8,ROOF=9,GLASS=10,CRATE=11,CONCRETE=12,FRAME=13,DOOR=14,DOORT=15,BEDROLL=16,TORCH=17,CABINET=18,FRIDGE=19,TRASH=20,SCAF=21,SANDB=22,PALIS=23,GABION=24,WIRE=25,CAMP=26;
 const BLK={
  1:{n:'Dřevěný blok',tex:'planks',hard:2,hp:10,tool:'axe',drop:[[100,2]],d:'Základní stavební blok. Zombík ho prokouše zhruba za 10 s.'},
  2:{n:'Kamenná zeď',tex:'stonewall',hard:4,hp:22,tool:'pick',drop:[[101,3]],d:'Pevná zeď na první krvavý měsíc.'},
@@ -4305,17 +4358,24 @@ const BLK={
  18:{n:'Kuchyňská skříňka',tex:'cabinet',hard:2,hp:8,tool:'axe',drop:[[100,2]],loot:'kitchen',size:.92,search:1},
  19:{n:'Lednice',tex:'fridge',hard:4,hp:14,tool:'pick',drop:[[104,2]],loot:'fridge',size:.92,search:1},
  20:{n:'Pytel s odpadky',kind:'bag',solid:false,hard:.4,hp:1,drop:[],loot:'trash',search:1},
+ // stavby z kola staveb (08-build.js)
+ 21:{n:'Lešení',tex:'scaff',cutout:true,hard:1,hp:6,tool:'axe',drop:[],d:'Staveniště. Dostav ho kladivem (levé tlačítko).'},
+ 22:{n:'Pytle s pískem',tex:'sandbag',hard:2,hp:18,tool:'shovel',drop:[[103,1]]},
+ 23:{n:'Palisáda',tex:'palis',hard:2.5,hp:16,tool:'axe',drop:[[100,2]]},
+ 24:{n:'Gabion',tex:'gabion',hard:4,hp:30,tool:'pick',drop:[[101,2]]},
+ 25:{n:'Ostnatý drát',kind:'wire',solid:false,hard:.8,hp:12,drop:[[104,1]],d:'Zpomalí a poraní zombíky, kteří jím projdou.'},
+ 26:{n:'Stavební tábor',tex:'camp',size:.92,hard:2,hp:30,tool:'axe',drop:[[26,1]],d:'Polož ho a kolem vznikne stavební zóna (14 m). E otevře zásoby. Velké stavby z kola staveb jdou jen v zóně.'},
 };
 const UPG={13:[PLANKS,[[100,4]]],1:[STONEW,[[101,4],[103,2]]],2:[CONCRETE,[[101,4],[103,3]]],12:[REINF,[[104,3]]]};
-const REPMAT={13:100,1:100,2:101,12:101,3:104,14:100,15:100,6:101,7:101,8:100,9:100};
-const LOOT={crate:[[113,1,24],[112,1,20],[110,2,14],[109,1,16],[104,2,16],[118,4,10],[105,3,8],[114,1,3],[119,1,2],[107,1,6],[17,3,8],[121,1,2],[123,8,12]],
+const REPMAT={13:100,1:100,2:101,12:101,3:104,14:100,15:100,6:101,7:101,8:100,9:100,22:103,23:100,24:101,25:104,26:100};
+const LOOT={crate:[[113,1,24],[112,1,20],[110,2,14],[109,1,16],[104,2,16],[118,4,10],[105,3,8],[114,1,3],[119,1,2],[107,1,6],[17,3,8],[121,1,2],[124,1,1],[123,8,12]],
  kitchen:[[113,1,30],[110,2,24],[112,1,18],[105,2,10],[107,1,6],[17,2,6]],fridge:[[112,2,30],[113,1,20],[106,2,14],[108,1,6],[111,1,10]],
  trash:[[102,3,26],[123,3,5],[110,1,20],[104,1,18],[100,2,14],[113,1,6],[109,1,6]]};
 for(const k in BLK){const b=BLK[k];b.kind=b.kind||'cube';if(b.solid===undefined)b.solid=true}
 const IT={
  1:{n:BLK[1].n,place:1,stack:99,d:BLK[1].d},2:{n:BLK[2].n,place:2,stack:99,d:BLK[2].d},3:{n:BLK[3].n,place:3,stack:99,d:BLK[3].d},
  4:{n:BLK[4].n,place:4,stack:99,d:BLK[4].d},5:{n:BLK[5].n,place:5,stack:10,d:BLK[5].d},12:{n:BLK[12].n,place:12,stack:99,d:BLK[12].d},
- 13:{n:BLK[13].n,place:13,stack:99,d:BLK[13].d},14:{n:BLK[14].n,place:14,stack:10,d:BLK[14].d},16:{n:BLK[16].n,place:16,stack:5,d:BLK[16].d},17:{n:BLK[17].n,place:17,stack:50,d:BLK[17].d},
+ 13:{n:BLK[13].n,place:13,stack:99,d:BLK[13].d},26:{n:BLK[26].n,place:26,stack:1,d:BLK[26].d},14:{n:BLK[14].n,place:14,stack:10,d:BLK[14].d},16:{n:BLK[16].n,place:16,stack:5,d:BLK[16].d},17:{n:BLK[17].n,place:17,stack:50,d:BLK[17].d},
  100:{n:'Dřevo',stack:200,d:'Z kácení stromů. Na nástroje, bloky a oheň.'},
  101:{n:'Kámen',stack:200,d:'Z balvanů a skal. Krumpáč ho těží rychleji.'},
  102:{n:'Rostlinné vlákno',stack:200,d:'Sbírej trávu levým tlačítkem. Na obvazy, luk a nástroje.'},
@@ -4339,12 +4399,14 @@ const IT={
  120:{n:'Železný krumpáč',stack:1,tool:{pick:5,shovel:1.5},dmg:8,d:'5× rychlejší na kámen, rudu a beton.',model:'pick'},
  122:{n:'Pistole',stack:1,gun:{mag:12,dmg:26,cd:.18,reload:1.5,spread:.028,range:90},model:'pistol',d:'Levé tlačítko střílí, pravé míří, R přebíjí. Zásobník na 12 nábojů. Výstřel přiláká zombíky z daleka.'},
  123:{n:'Náboj 9 mm',stack:200,d:'Střelivo do pistole. Najdeš ho v bednách a odpadcích, nebo vyrobíš u ohně.'},
- 121:{n:'Kladivo',stack:1,hammer:1,dmg:7,d:'Levé tlačítko opravuje bloky, držení pravého je vylepšuje. Poškození 7.',model:'hammer'},
+ 121:{n:'Kamenné kladivo',stack:1,hammer:1,dmg:7,d:'Levé tlačítko opravuje a dostavuje, držení pravého vylepšuje bloky. Q = kolo staveb (pytle, drát, bodce). Poškození 7.',model:'hammer'},
+ 124:{n:'Železné kladivo',stack:1,hammer:2,dmg:9,d:'Staví a vylepšuje rychleji. V zóně tábora odemkne palisády, bránu a gabiony. Poškození 9.',model:'hammer'},
+ 125:{n:'Stavební kladivo',stack:1,hammer:3,dmg:11,d:'Nejrychlejší stavění. V zóně tábora odemkne betonové zdi. Poškození 11.',model:'hammer'},
 };
 const RECIPES=[
  {o:114,n:1,i:[[101,3],[100,2],[102,2]]},{o:115,n:1,i:[[101,3],[100,3],[102,2]]},{o:116,n:1,i:[[100,4]]},
  {o:117,n:1,i:[[100,4],[102,6]]},{o:118,n:6,i:[[100,1],[101,2],[102,1]]},{o:109,n:1,i:[[102,4]]},
- {o:121,n:1,i:[[100,3],[101,3],[102,2]]},{o:13,n:1,i:[[100,2]]},{o:14,n:1,i:[[100,6]]},{o:4,n:2,i:[[100,4]]},{o:5,n:1,i:[[101,6],[100,3]]},
+ {o:121,n:1,i:[[100,3],[101,3],[102,2]]},{o:26,n:1,i:[[100,12],[101,8],[102,6]]},{o:124,n:1,i:[[104,4],[100,2]]},{o:125,n:1,i:[[104,10],[100,3],[102,4]],fire:1},{o:13,n:1,i:[[100,2]]},{o:14,n:1,i:[[100,6]]},{o:4,n:2,i:[[100,4]]},{o:5,n:1,i:[[101,6],[100,3]]},
  {o:17,n:2,i:[[100,1],[102,1]]},{o:123,n:4,i:[[104,1],[101,2]],fire:1},{o:119,n:1,i:[[104,4],[100,1]]},{o:120,n:1,i:[[104,5],[100,2]]},
  {o:107,n:1,i:[[106,1]],fire:1},{o:108,n:1,i:[[106,1],[105,3]],fire:1},{o:112,n:1,i:[[111,1]],fire:1},
 ];
@@ -4379,7 +4441,8 @@ function drawIcon(id){
   case 118:L(2,'#9a7a4a',[[6,26],[24,8]]);poly('#777',[[24,8],[29,3],[26,10]]);L(2,'#d8d0c0',[[6,26],[4,22]]);L(2,'#d8d0c0',[[6,26],[10,28]]);break;
   case 119:L(4,'#2b2b2f',[[6,28],[11,22]]);poly('#c9d0d8',[[11,21],[26,4],[28,7],[14,24]]);L(1,'#fff',[[13,20],[26,5]]);break;
   case 120:L(3,'#6e4b2b',[[8,28],[21,9]]);L(4,'#c9d0d8',[[5,11],[13,6],[21,6],[28,12]]);break;
-  case 121:L(3,'#6e4b2b',[[9,29],[19,9]]);g.save();g.translate(19,8);g.rotate(.45);g.fillStyle='#8c8c90';g.fillRect(-8,-4,16,8);g.fillStyle='#6c6c70';g.fillRect(4,-4,4,8);g.restore();break;
+  case 121:case 124:case 125:{const hd=id===121?['#8c8c90','#6c6c70']:id===124?['#5d636b','#3e434a']:['#c9a227','#3a3d42'];L(3,id===125?'#2b2b2f':'#6e4b2b',[[9,29],[19,9]]);g.save();g.translate(19,8);g.rotate(.45);g.fillStyle=hd[0];g.fillRect(-8,-4,16,8);g.fillStyle=hd[1];g.fillRect(4,-4,4,8);g.restore();break}
+  case 25:g.strokeStyle='#8d918f';g.lineWidth=1.3;for(let k=0;k<7;k++){g.beginPath();g.ellipse(6+k*3.3,18,3.2,8,.25,0,6.3);g.stroke()}L(2,'#5e3e22',[[4,29],[4,9]]);L(2,'#5e3e22',[[28,29],[28,9]]);break;
   case 122:g.save();g.translate(16,16);g.rotate(-.12);poly('#2b2d30',[[-13,-9],[12,-9],[12,-2],[-13,-2]]);g.fillStyle='#4a4d52';g.fillRect(-12,-8,23,1.5);g.fillStyle='#111';g.fillRect(10,-7,2,3);
    poly('#1e1f21',[[-12,-2],[6,-2],[6,1],[-1,1],[-3,11],[-11,11],[-9,1],[-12,1]]);g.strokeStyle='#1e1f21';g.lineWidth=1.6;g.beginPath();g.arc(1,2,3.2,0,Math.PI);g.stroke();
    g.fillStyle='#3a3c40';for(let k=0;k<4;k++)g.fillRect(-10+k*1.3,1+k*2.2,4.5,.8);g.restore();break;
@@ -4664,6 +4727,11 @@ function makeWater(){const t=mkTex(TEXC.waterBump,24,false);
 const BMESH={},BSET={},bDirty=new Set();
 const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpS=new THREE.Vector3(),tmpP=new THREE.Vector3(),tmpE=new THREE.Euler();
 let spikeGeo;
+// ostnatý drát: spirála (concertina) podél osy x na dvou kolících
+function wireGeo(){class Hx extends THREE.Curve{getPoint(t,o=new THREE.Vector3()){const a=t*Math.PI*2*9;return o.set(t*1.02-.51,.33+Math.sin(a)*.29,Math.cos(a)*.3+Math.sin(t*40)*.015)}}
+ const list=[new THREE.TubeGeometry(new Hx(),220,.011,4,false)];for(const x of[-.42,.42]){const p=new THREE.BoxGeometry(.035,.75,.035);p.translate(x,.33,0);list.push(p)}
+ for(let k=0;k<26;k++){const a=k/26*Math.PI*2*9,t=k/26,b=new THREE.BoxGeometry(.05,.008,.008);b.rotateY(k*1.3);b.translate(t*1.02-.51,.33+Math.sin(a)*.29,Math.cos(a)*.3);list.push(b)}
+ return mergeGeos(list)}
 function blockMesh(t){
  if(BMESH[t])return BMESH[t];const b=BLK[t];let g,mat;
  if(b.kind==='door'||b.kind==='doortop'){g=new THREE.BoxGeometry(.01,.01,.01);mat=new THREE.MeshBasicMaterial({visible:false})}
@@ -4673,6 +4741,7 @@ function blockMesh(t){
  else if(b.h){g=new THREE.BoxGeometry(1.04,b.h,1.04);g.translate(0,(b.h-1)/2,0);mat=std(b.tex)}
  else if(b.cutout){g=new THREE.BoxGeometry(1,1,1);mat=std(b.tex,{mat:{alphaTest:.5,side:THREE.DoubleSide}})}
  else if(b.kind==='spikes'){g=spikeGeo;mat=new THREE.MeshLambertMaterial({map:mkTex(TEXC.bark,1)})}
+ else if(b.kind==='wire'){g=wireGeo();mat=new THREE.MeshStandardMaterial({color:0x8a857c,metalness:.6,roughness:.5})}
  else if(b.kind==='fire'){g=fireGeo;mat=new THREE.MeshLambertMaterial({map:mkTex(TEXC.rock,1)})}
  else{const s=b.size||1;g=new THREE.BoxGeometry(s,s,s);if(s<1)g.translate(0,(s-1)/2,0);const tx=mkTex(TEXC[b.tex],1);
   mat=b.glass?new THREE.MeshStandardMaterial({map:tx,transparent:true,depthWrite:false,side:THREE.DoubleSide,roughness:.1,metalness:.1}):std(b.tex)}
@@ -4680,7 +4749,7 @@ function blockMesh(t){
 function rebuildBlocks(t){
  let m=blockMesh(t);const set=BSET[t];
  if(set.size>m.instanceMatrix.count){scene.remove(m);m.dispose();const cap=Math.ceil(set.size*1.5)+32;const nm=new THREE.InstancedMesh(m.geometry,m.material,cap);nm.frustumCulled=false;nm.castShadow=m.castShadow;nm.receiveShadow=true;nm.renderOrder=m.renderOrder;scene.add(nm);BMESH[t]=m=nm}
- const kd=BLK[t].kind,flat=kd!=='cube';let i=0;for(const k of set){const x=k%WX,z=((k/WX)|0)%WZ,y=(k/(WX*WZ))|0;tmpM.makeTranslation(x+.5,y+.5,z+.5);if(flat){tmpM.makeRotationY(kd==='bedroll'?0:(k*1.7)%6.28);tmpM.setPosition(x+.5,cellFloor(x,y,z),z+.5)}m.setMatrixAt(i++,tmpM)}
+ const kd=BLK[t].kind,flat=kd!=='cube';let i=0;for(const k of set){const x=k%WX,z=((k/WX)|0)%WZ,y=(k/(WX*WZ))|0;tmpM.makeTranslation(x+.5,y+.5,z+.5);if(flat){tmpM.makeRotationY(kd==='bedroll'?0:kd==='wire'?(B(x+1,y,z)===WIRE||B(x-1,y,z)===WIRE?0:Math.PI/2):(k*1.7)%6.28);tmpM.setPosition(x+.5,cellFloor(x,y,z),z+.5)}m.setMatrixAt(i++,tmpM)}
  m.count=i;m.instanceMatrix.needsUpdate=true;
 }
 function cellFloor(x,y,z){const b=B(x,y-1,z);if(b&&BLK[b].solid)return y-1+(BLK[b].h||1);if(densAt(x+.5,y+.02,z+.5)<=0)return y;let lo=y,hi=y+1;for(let k=0;k<7;k++){const m=(lo+hi)/2;if(densAt(x+.5,m,z+.5)>0)lo=m;else hi=m}return hi}
@@ -4706,7 +4775,8 @@ function setBlock(x,y,z,t,meta){
  if(old){BSET[old].delete(i);bDirty.add(old);fires.delete(i);torches.delete(i);if(old===DOOR){doors.delete(i);doorDirty=true;if(B(x,y+1,z)===DOORT)setBlock(x,y+1,z,0)}if(old===DOORT&&B(x,y-1,z)===DOOR)setBlock(x,y-1,z,0)}
  blk[i]=t;blkMods.set(i,t);if(blockDmg.delete(i))crackDirty=true;
  if(t){blockMesh(t);BSET[t].add(i);bDirty.add(t);if(t===FIRE)fires.add(i);if(t===TORCH)torches.add(i);if(t===DOOR){doors.set(i,meta||{rot:0,open:false});doorDirty=true}}
- if(!t||!BLK[t].solid||BLK[t].h){const a=B(x,y+1,z);if(a===SPIKES||a===FIRE||a===TORCH||a===BEDROLL||a===TRASH)setBlock(x,y+1,z,0)}
+ if(!t||!BLK[t].solid||BLK[t].h){const a=B(x,y+1,z);if(a===SPIKES||a===FIRE||a===TORCH||a===BEDROLL||a===TRASH||a===WIRE)setBlock(x,y+1,z,0)}
+ if(old===CAMP)campRemoved(i);if(t===WIRE||old===WIRE){bDirty.add(WIRE)}
  if(t)killTuft(x,z,y);
 }
 
@@ -5117,6 +5187,8 @@ function updZombies(dt){
   let spd=(run?(bm?4.4:4.0):1.25)*z.spd;
   const fx=Math.floor(z.pos.x),fz=Math.floor(z.pos.z),fy=Math.floor(z.pos.y+.1);
   if(B(fx,fy,fz)===SPIKES){spd*=.4;z.hp-=22*dt;damageBlock(fx,fy,fz,dt*1.3);z.flash=.05;if(z.hp<=0){killZombie(z);continue}}
+  else if(B(fx,fy,fz)===WIRE){spd*=.25;z.tangle=.7;z.hp-=12*dt;damageBlock(fx,fy,fz,dt*.6);z.flash=.04;if(z.hp<=0){killZombie(z);continue}}
+  else if(z.tangle>0){z.tangle-=dt;spd*=.55}// zamotaný v drátu ještě chvíli kulhá
   let dirx,dirz;
   if(chase){const nd=dist>2.5?navDir(z):null;if(nd){dirx=nd[0];dirz=nd[1]}else{dirx=dx/dist;dirz=dz/dist}if(z.side){const s=z.side>0?1:-1;const nx=dirx*.3-dirz*s,nz=dirz*.3+dirx*s,l=Math.hypot(nx,nz);dirx=nx/l;dirz=nz/l;z.side-=Math.sign(z.side)*dt;if(Math.abs(z.side)<.05)z.side=0}}
   else{z.wT-=dt;if(z.wT<=0){z.wander+=Math.random()*2-1;z.wT=2+Math.random()*4}dirx=Math.cos(z.wander);dirz=Math.sin(z.wander);spd*=.4}
@@ -5562,6 +5634,7 @@ function drawMap(){const cv=$('#mapc'),S=cv.width,g=cv.getContext('2d'),k=S/WX;g
  g.fillStyle='rgba(10,11,12,.9)';for(let z=0;z<EXN;z++)for(let x=0;x<EXN;x++)if(!explored[z*EXN+x])g.fillRect(Math.round(x*4*k),Math.round(z*4*k),Math.round((x+1)*4*k)-Math.round(x*4*k),Math.round((z+1)*4*k)-Math.round(z*4*k));
  g.font='600 15px "Barlow Condensed",sans-serif';g.fillStyle='#ebe5d6';g.textAlign='center';for(const q of pois){const ex=clamp(Math.floor(q.x/4),0,EXN-1),ez=clamp(Math.floor((q.z+6)/4),0,EXN-1);if(explored[ez*EXN+ex])g.fillText(q.n,q.x*k,q.z*k)}
  if(bed){g.fillStyle='#8fbf5a';g.fillRect(bed.x*k-5,bed.z*k-3,10,6)}
+ if(camp){g.strokeStyle='rgba(216,176,42,.9)';g.lineWidth=2;g.setLineDash([5,4]);g.beginPath();g.arc(camp.x*k,camp.z*k,CAMP_R*k,0,6.3);g.stroke();g.setLineDash([]);g.fillStyle='#d8b02a';g.fillRect(camp.x*k-5,camp.z*k-5,10,10)}
  g.save();g.translate(P.pos.x*k,P.pos.z*k);g.rotate(-P.yaw);g.fillStyle='#c8242b';g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();g.moveTo(0,-9);g.lineTo(6,7);g.lineTo(0,3);g.lineTo(-6,7);g.closePath();g.fill();g.stroke();g.restore()}
 function toggleMap(){mapOpen=!mapOpen;$('#map').hidden=!mapOpen;if(mapOpen){if(!mapBase)buildMapBase();drawMap()}}
 
@@ -5847,7 +5920,7 @@ function terrainPoint(h){const p=h.p,x0=Math.floor(p.x),y0=Math.floor(p.y),z0=Ma
 const TMAT={[M_GRASS]:{n:'Tráva',hard:1,tool:'shovel',drop:[[103,1]]},[M_DIRT]:{n:'Hlína',hard:1,tool:'shovel',drop:[[103,1]]},[M_SAND]:{n:'Písek',hard:.8,tool:'shovel',drop:[[103,1]]},[M_ROCK]:{n:'Skála',hard:4.5,tool:'pick',drop:[[101,2]]},[M_ROAD]:{n:'Asfalt',hard:3.5,tool:'pick',drop:[[101,1]]}};
 const OBJD={pine:{n:'Smrk',hard:6,tool:'axe'},oak:{n:'Listnatý strom',hard:5,tool:'axe'},bush:{n:'Keř s bobulemi',hard:.35},rock:{n:'Balvan',hard:5,tool:'pick'},iron:{n:'Železná ruda',hard:7,tool:'pick'},car:{n:'Vrak auta',hard:8,tool:'pick'}};
 function targetInfo(h){if(!h)return null;if(h.k==='animal')return{n:h.a.kind==='deer'?'Jelen':'Králík'};if(h.k==='zombie')return{n:h.z.kind==='fat'?'Tlustý zombík':h.z.kind==='feral'?'Zuřivý zombík':'Zombík'};
- if(h.k==='blk'){const k=bi(h.x,h.y,h.z),dk=h.b===DOORT?bi(h.x,h.y-1,h.z):k,dm=blockDmg.get(dk)||0,bd=BLK[h.b];return{n:bd.n+(dm?` ${Math.max(1,Math.round(100-dm/bd.hp*100))} %`:'')+(bd.search?(looted.has(k)?' · prohledáno':' · E prohledat'):'')+(h.b===DOOR||h.b===DOORT?(doorOpenAt(h.x,h.y,h.z)?' · E zavřít':' · E otevřít'):''),hard:bd.hard,tool:bd.tool,key:'b'+k}}
+ if(h.k==='blk'){const k=bi(h.x,h.y,h.z),dk=h.b===DOORT?bi(h.x,h.y-1,h.z):k,dm=blockDmg.get(dk)||0,bd=BLK[h.b];return{n:buildLabel(h,bd.n+(dm?` ${Math.max(1,Math.round(100-dm/bd.hp*100))} %`:'')+(bd.search?(looted.has(k)?' · prohledáno':' · E prohledat'):'')+(h.b===DOOR||h.b===DOORT?(doorOpenAt(h.x,h.y,h.z)?' · E zavřít':' · E otevřít'):'')),hard:bd.hard,tool:bd.tool,key:'b'+k}}
  if(h.k==='obj')return{...OBJD[h.o.t],key:'o'+h.o.id};if(h.k==='tuft')return{n:'Tráva',hard:.15,key:'t'+h.i};
  if(h.k==='ter'){const tp=terrainPoint(h);if(!tp)return null;if(tp[1]<=1)return{n:'Podloží',hard:1e9,key:'x'};const m=gmat[gi(...tp)]||M_DIRT;return{...TMAT[m],key:'g'+gi(...tp),tp}}return null}
 const held=()=>inv[sel]?IT[inv[sel].id]:null;
@@ -5881,7 +5954,7 @@ function updMining(dt){
  if(it&&it.gun){ring.style.strokeDashoffset=reloadT>0?100.5*(reloadT/it.gun.reload):100.5;mine.t=0;return}
  if(!mouseL||invOpen){ring.style.strokeDashoffset=100.5;mine.t=0;return}
  if(tryAttack(false)){mine.t=0;return}
- if(it&&it.hammer){ring.style.strokeDashoffset=100.5;if(P.atkCd<=0){P.atkCd=.5;swingT=1;repairBlock()}return}
+ if(it&&it.hammer){if(P.atkCd<=0){P.atkCd=.5;swingT=1;if(!buildHit())repairBlock()}ring.style.strokeDashoffset=buildRing();return}
  const h=pick(3.2,false),ti=targetInfo(h);if(!ti){mine.t=0;ring.style.strokeDashoffset=100.5;return}
  if(ti.key!==mine.key){mine.key=ti.key;mine.t=0}
  let mult=1;if(it&&it.tool&&ti.tool&&it.tool[ti.tool])mult=it.tool[ti.tool];else if(ti.tool==='pick'&&!(it&&it.tool))mult=.55;
@@ -5892,7 +5965,7 @@ function updMining(dt){
 }
 function finishMine(h,ti){
  const r=Math.random;
- if(h.k==='blk'){const b=h.b;setBlock(h.x,h.y,h.z,0);burstAt(h.x+.5,h.y+.5,h.z+.5,[130,110,90],12);sfx(b===GLASS?'glass':'break');
+ if(h.k==='blk'){const b=h.b;if(b===CAMP)campRefund();setBlock(h.x,h.y,h.z,0);burstAt(h.x+.5,h.y+.5,h.z+.5,[130,110,90],12);sfx(b===GLASS?'glass':'break');
   const key=bi(h.x,h.y,h.z);if(BLK[b].loot&&!looted.has(key))lootRoll(BLK[b].loot);looted.delete(key);
   if(b===DOORT||b===DOOR)give(14,1);else if(b<=5||b===13||b===16||b===17)give(b,1);else for(const[id,n]of BLK[b].drop)give(id,n);addXP(2);return}
  if(h.k==='obj'){const o=h.o;hideObj(o);addXP(o.t==='bush'?2:6);sfx(o.t==='pine'||o.t==='oak'?'break':'thud');
@@ -5915,10 +5988,11 @@ function useItem(){
   if(h.k==='blk'){x=h.x+h.nx;y=h.y+h.ny;z=h.z+h.nz}else{const q=h.k==='ter'?h.prev:new THREE.Vector3().copy(rayO).addScaledVector(rayD,Math.max(0,h.t-.05));x=Math.floor(q.x);y=Math.floor(q.y);z=Math.floor(q.z)}
   if(y<1||y>=WH-1||B(x,y,z))return;if(densAt(x+.5,y+.5,z+.5)>.35)return;if(objSolid(x+.5,y+.5,z+.5))return;
   const bd=BLK[it.place];
+  if(it.place===CAMP&&camp){msg('Tábor už máš – nejdřív ho rozeber sekerou.','r');return}
   if(it.place===DOOR){if(B(x,y+1,z)||densAt(x+.5,y+1.5,z+.5)>.2)return;if(overlapsCell(P,x,y,z)||overlapsCell(P,x,y+1,z))return;setBlock(x,y,z,DOOR,{rot:Math.abs(Math.sin(P.yaw))>Math.abs(Math.cos(P.yaw))?Math.PI/2:0,open:false});setBlock(x,y+1,z,DOORT);sfx('place');s.n--;if(!s.n)inv[sel]=null;invDirty=true;swingT=.6;return}
   if(bd.solid){if(overlapsCell(P,x,y,z))return;for(const zz of zombies)if(!zz.dead&&overlapsCell(zz,x,y,z))return}
   else if(!(B(x,y-1,z)&&BLK[B(x,y-1,z)].solid)&&densAt(x+.5,y-.05,z+.5)<=0)return;
-  setBlock(x,y,z,it.place);sfx('place');if(it.place===BEDROLL){bed={x:x+.5,y:cellFloor(x,y,z)+.05,z:z+.5,k:bi(x,y,z)};msg('Místo oživení nastaveno.','g')}s.n--;if(!s.n)inv[sel]=null;invDirty=true;swingT=.6}
+  setBlock(x,y,z,it.place);sfx('place');if(it.place===CAMP)campPlaced(x,y,z);if(it.place===BEDROLL){bed={x:x+.5,y:cellFloor(x,y,z)+.05,z:z+.5,k:bi(x,y,z)};msg('Místo oživení nastaveno.','g')}s.n--;if(!s.n)inv[sel]=null;invDirty=true;swingT=.6}
 }
 function useF(){
  const h=pick(4,false);const lookWater=(()=>{const o=eye();for(let t=0;t<4;t+=.1){const y=o.y+rayD.y*t;if(y<SEA&&densAt(o.x+rayD.x*t,y,o.z+rayD.z*t)<=0)return true;if(solidAt(o.x+rayD.x*t,y,o.z+rayD.z*t))return false}return false})();
@@ -5936,9 +6010,10 @@ function updUpgrade(dt){const ring=$('#ring circle');const h=pick(3.2,false);if(
  const u=UPG[h.b];if(!u){upg.warn-=dt;if(upg.warn<=0){upg.warn=2;msg('Tenhle blok už vylepšit nejde.')}return}
  const k=bi(h.x,h.y,h.z);if(upg.key!==k){upg.key=k;upg.t=0}
  if(!u[1].every(([id,n])=>count(id)>=n)){upg.warn-=dt;if(upg.warn<=0){upg.warn=2.5;msg(`Na ${BLK[u[0]].n.toLowerCase()} potřebuješ: ${u[1].map(([id,n])=>n+'× '+IT[id].n).join(', ')}`,'r')}ring.style.strokeDashoffset=100.5;return}
- upg.t+=dt*(1+.12*perks.tezar);swingT=Math.max(swingT,.7);if(Math.random()<dt*4)sfx('hit',.6);const need=1.1;ring.style.strokeDashoffset=100.5*(1-clamp(upg.t/need,0,1));
+ upg.t+=dt*(1+.12*perks.tezar)*(.6+.4*hTier());swingT=Math.max(swingT,.7);if(Math.random()<dt*4)sfx('hit',.6);const need=1.1;ring.style.strokeDashoffset=100.5*(1-clamp(upg.t/need,0,1));
  if(upg.t>=need){for(const[id,n]of u[1])removeItem(id,n);setBlock(h.x,h.y,h.z,u[0]);sfx('place');burstAt(h.x+.5,h.y+.5,h.z+.5,[150,140,130],8);addXP(4);upg.t=0;upg.key=''}}
 function interact(){const h=pick(3.2,false);if(!h||h.k!=='blk')return false;let{x,y,z,b}=h;
+ if(b===CAMP){openCamp();return true}
  if(b===DOOR||b===DOORT){if(b===DOORT)y--;const k=bi(x,y,z),d=doors.get(k);if(!d)return false;
   if(d.open){if(overlapsCell(P,x,y,z)||overlapsCell(P,x,y+1,z))return true;for(const zz of zombies)if(!zz.dead&&(overlapsCell(zz,x,y,z)||overlapsCell(zz,x,y+1,z)))return true}
   d.open=!d.open;sfx('door');return true}
@@ -5996,26 +6071,30 @@ function lockFail(){if(!lockOK||lockEver)return;lockOK=false;msg('Zámek myši t
 document.addEventListener('pointerlockerror',lockFail);
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas)lockEver=true;if(document.pointerLockElement!==canvas&&state==='play'&&!invOpen&&lockOK)pause()});
 canvas.addEventListener('click',()=>{if(state==='play'&&!invOpen&&document.pointerLockElement!==canvas)lock()});
-addEventListener('mousemove',e=>{if(state!=='play'||invOpen)return;if(document.pointerLockElement===canvas||!lockOK){const s=aiming?.0013:.0023;P.yaw-=e.movementX*s;P.pitch=clamp(P.pitch-e.movementY*s,-1.55,1.55)}});
+addEventListener('mousemove',e=>{if(state!=='play'||invOpen)return;if(wheelOpen){wheelMove(e.movementX,e.movementY);return}if(document.pointerLockElement===canvas||!lockOK){const s=aiming?.0013:.0023;P.yaw-=e.movementX*s;P.pitch=clamp(P.pitch-e.movementY*s,-1.55,1.55)}});
 canvas.addEventListener('mousedown',e=>{if(state!=='play'||invOpen)return;if(lockOK&&document.pointerLockElement!==canvas)return;initAudio();
- if(e.button===0){mouseL=true;const ig=held();if(ig&&ig.gun)gunFire();else tryAttack(true)}if(e.button===2){mouseR=true;const it=held();if(it&&(it.bow||it.gun))aiming=true;else if(it&&it.hammer){upg.t=0;upg.key=''}else{useItem();placeT=.3}}});
+ if(wheelOpen){wheelClose(true);return}
+ if(e.button===0){mouseL=true;const ig=held();if(ig&&ig.gun)gunFire();else tryAttack(true)}if(e.button===2){mouseR=true;const it=held();if(it&&(it.bow||it.gun))aiming=true;else if(it&&it.hammer){if(!buildRMB()){upg.t=0;upg.key=''}}else{useItem();placeT=.3}}});
 addEventListener('mouseup',e=>{if(e.button===0){mouseL=false;mine.t=0;const it=held();if(it&&it.bow&&bowDraw>.25&&count(118)>0&&state==='play'){removeItem(118,1);shootArrow(bowDraw);sfx('bow');swingT=0}bowDraw=0}if(e.button===2){mouseR=false;aiming=false}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('wheel',e=>{if(state!=='play'||invOpen)return;sel=(sel+(e.deltaY>0?1:8))%9;invDirty=true;showName()},{passive:true});
+addEventListener('wheel',e=>{if(state!=='play'||invOpen||wheelOpen)return;sel=(sel+(e.deltaY>0?1:8))%9;invDirty=true;showName()},{passive:true});
 addEventListener('keydown',e=>{
  keys[e.code]=true;
  if(state==='play'){
+  if(campOpen){if(e.code==='Tab'||e.code==='KeyE'||e.code==='Escape'){e.preventDefault();closeCamp()}return}
+  if(wheelOpen&&e.code==='Escape'){wheelClose(false);return}
+  if(e.code==='KeyQ'&&!invOpen&&!e.repeat&&!mapOpen){wheelOpenF();return}
   if(e.code==='Tab'){e.preventDefault();if(mapOpen)toggleMap();toggleInv()}
   else if(e.code==='KeyE'){e.preventDefault();if(invOpen||mapOpen||!interact()){if(mapOpen)toggleMap();toggleInv()}}
   else if(e.code==='KeyM'&&!invOpen){toggleMap()}
   else if(e.code==='KeyL'&&!invOpen){flashOn=!flashOn;sfx('search',.6)}
-  else if(e.code==='KeyR'&&!invOpen){startReload()}
+  else if(e.code==='KeyR'&&!invOpen){if(!buildRotate())startReload()}
   else if(e.code==='Escape'){if(mapOpen)toggleMap();else if(invOpen)toggleInv();else if(!lockOK)pause()}
   else if(!invOpen){if(/^Digit[1-9]$/.test(e.code)){sel=+e.code[5]-1;invDirty=true;showName()}if(e.code==='KeyF')useF();if(e.code==='Space')e.preventDefault()}
  }else if(state==='pause'&&e.code==='Escape'&&!lockOK)resume();
 });
-addEventListener('keyup',e=>{keys[e.code]=false});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseL=mouseR=false;aiming=false});
+addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyQ')wheelClose(true)});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseL=mouseR=false;aiming=false;wheelClose(false)});
 function toggleInv(){invOpen=!invOpen;$('#inv').hidden=!invOpen;$('#cross').hidden=invOpen;
  if(invOpen){mouseL=mouseR=false;aiming=false;renderInv();if(document.pointerLockElement)document.exitPointerLock()}
  else{if(hand){const left=addItem(hand.id,hand.n);hand=null;renderHand();if(left)msg('Batoh je plný','r')}heldId=-1;lock()}}
@@ -6038,7 +6117,7 @@ function renderTop(list,meRank){const ol=$('#top');if(!list||!list.length){ol.in
  ol.innerHTML=list.map((s,i)=>`<li class="${meRank===i+1?'me':''}"><span class="rk">${i+1}</span><b>${esc(s.name)}</b><span class="nn">${fmt(s.nights)}</span><span>${fmt(s.score)}</span></li>`).join('')}
 async function loadTop(){$('#topNote').textContent='';try{const j=await api('top');renderTop(j.top);$('#topNote').textContent=j.total>10?`Celkem ${fmt(j.total)} zapsaných přeživších.`:''}
  catch(e){$('#top').innerHTML='<li class="empty">Žebříček je teď nedostupný.</li>';$('#topNote').textContent='Funguje na pustina.neonbay.eu.'}}
-function die(){if(state==='dead')return;state='dead';run.over=true;mouseL=mouseR=false;aiming=false;if(document.pointerLockElement)document.exitPointerLock();
+function die(){if(state==='dead')return;closeCamp();wheelClose(false);hideGhost();state='dead';run.over=true;mouseL=mouseR=false;aiming=false;if(document.pointerLockElement)document.exitPointerLock();
  try{localStorage.removeItem(SAVE_KEY)}catch(e){}
  const sc=runScore();
  $('#deadStats').innerHTML=[[run.nights,'přežitých '+nocí(run.nights)],[sc,'skóre'],[kills,'zabitých zombíků'],[run.moons,'krvavých měsíců']].map(([v,l])=>`<div><b>${fmt(v)}</b><span>${l}</span></div>`).join('');
@@ -6050,15 +6129,15 @@ function die(){if(state==='dead')return;state='dead';run.over=true;mouseL=mouseR
  api('score',{...runState(),name:getName(),level:lvl}).then(j=>{t.textContent=j.rank&&j.rank<=10?`Jsi ${j.rank}. nejlepší přeživší ze všech!`:j.rank?`Umístil ses na ${fmt(j.rank)}. místě z ${fmt(j.total)}.`:'Výsledek zapsán.';renderTop(j.top,j.rank)})
   .catch(e=>{t.textContent='Výsledek se nepodařilo zapsat: '+e.message})}
 function startPlay(){state='play';invOpen=false;$('#inv').hidden=true;$('#cross').hidden=false;$('#menu').hidden=$('#pause').hidden=true;$('#hud').hidden=false;heldId=-1;invDirty=true;initAudio();lock();canvas.focus()}
-function pause(){if(state!=='play')return;state='pause';mouseL=mouseR=false;aiming=false;$('#pause').hidden=false;$('#pnote').textContent=save()?'Hra je uložená.':''}
+function pause(){if(state!=='play')return;wheelClose(false);state='pause';mouseL=mouseR=false;aiming=false;$('#pause').hidden=false;$('#pnote').textContent=save()?'Hra je uložená.':''}
 function resume(){$('#pause').hidden=true;startPlay()}
-function toMenu(){if(!run.over)save();state='menu';$('#dead').hidden=true;for(const z of zombies)z.remove();zombies.length=0;for(const a of arrows)scene.remove(a.m);arrows.length=0;$('#pause').hidden=$('#hud').hidden=true;$('#bloodv').style.opacity=0;showMenu()}
+function toMenu(){if(!run.over)save();closeCamp();wheelClose(false);hideGhost();buildTxt('');state='menu';$('#dead').hidden=true;for(const z of zombies)z.remove();zombies.length=0;for(const a of arrows)scene.remove(a.m);arrows.length=0;$('#pause').hidden=$('#hud').hidden=true;$('#bloodv').style.opacity=0;showMenu()}
 function showMenu(){$('#menu').hidden=false;$('#oName').value=getName();loadTop();const sv=readSave();$('#bCont').hidden=!sv;$('#bNew').classList.toggle('main',!sv);$('#bNew').textContent=sv?'Nová hra (přepíše uložení)':'Nová hra'}
 let worldUsed=false,fresh=true;
 const SAVE_KEY='pustina-save-v5';let bed=null,exploreT=0,animT=2;const looted=new Set();const bkey=k=>[k%WX,(k/(WX*WZ))|0,((k/WX)|0)%WZ];
 function readSave(){try{const s=localStorage.getItem(SAVE_KEY);return s?JSON.parse(s):null}catch(e){return null}}
 function save(){if(!worldUsed)return false;try{const dm=[],bm=[];for(const[i,v]of densMods)dm.push(i,v[0],v[1]);for(const[i,t]of blkMods)bm.push(i,t);
- localStorage.setItem(SAVE_KEY,JSON.stringify({seed,dm,bm,ro:[...removedObjs],rt:[...removedTufts],p:[P.pos.x,P.pos.y,P.pos.z,P.yaw,P.pitch,P.hp,P.st,P.food,P.water],inv:inv.map(s=>s?[s.id,s.n]:0),time,day,dayLen,testMode,kills,gm:gunMag,dr:[...doors].map(([k,d])=>[k,d.rot,d.open?1:0]),lo:[...looted],bed,xp:[xp,lvl,pts,perks],ex:[...explored].map((v,i)=>v?i:-1).filter(i=>i>=0),run}));return true}catch(e){return false}}
+ localStorage.setItem(SAVE_KEY,JSON.stringify({seed,dm,bm,ro:[...removedObjs],rt:[...removedTufts],p:[P.pos.x,P.pos.y,P.pos.z,P.yaw,P.pitch,P.hp,P.st,P.food,P.water],inv:inv.map(s=>s?[s.id,s.n]:0),time,day,dayLen,testMode,kills,gm:gunMag,dr:[...doors].map(([k,d])=>[k,d.rot,d.open?1:0]),lo:[...looted],bed,bd:buildSave(),xp:[xp,lvl,pts,perks],ex:[...explored].map((v,i)=>v?i:-1).filter(i=>i>=0),run}));return true}catch(e){return false}}
 function buildWorld(s,sv){
  genWorld(s);densMods.clear();blkMods.clear();removedObjs.clear();removedTufts.clear();looted.clear();explored.fill(0);mapBase=null;for(const[k,g]of doorMeshes){scene.remove(g)}doorMeshes.clear();
  if(sv){if(sv.dr){doors.clear();for(const[k,r,o]of sv.dr)doors.set(k,{rot:r,open:!!o})}if(sv.lo)for(const k of sv.lo)looted.add(k);if(sv.ex)for(const i of sv.ex)explored[i]=1}
@@ -6076,13 +6155,13 @@ function newGame(){
   for(const z of zombies)z.remove();zombies.length=0;
   P.pos.set(spawn.x,spawn.y,spawn.z);P.vel.set(0,0,0);P.yaw=spawn.yaw;P.pitch=-.05;P.hp=P.st=P.food=P.water=100;P.sick=0;
   time=.3;day=1;kills=0;wasBlood=false;hordeLeft=0;inv=new Array(36).fill(null);sel=0;gunMag=3;reloadT=0;addItem(119,1);addItem(122,1);addItem(112,1);addItem(105,3);addItem(110,1);addItem(17,2);
-  bed=null;xp=0;lvl=1;pts=0;for(const k in perks)perks[k]=0;for(const a of animals)a.remove();animals.length=0;
+  bed=null;buildLoad(null);xp=0;lvl=1;pts=0;for(const k in perks)perks[k]=0;for(const a of animals)a.remove();animals.length=0;
   if(testMode){addItem(2,40);addItem(1,30);addItem(4,10);addItem(117,1);addItem(118,40);addItem(120,1);addItem(109,4);addItem(5,1);time=.86;msg('Testovací režim: za chvíli padne noc a přijde horda.','r')}
   else msg('Máš jen jeden život, mačetu a pistoli se 3 náboji na zkoušku. Prohledej městečko, než padne tma.');
   save();startPlay()},30)}
 function loadSave(s){$('#loading').hidden=false;$('#loading').textContent='Načítám…';
  setTimeout(()=>{if(worldUsed||seed!==s.seed)buildWorld(s.seed,s);worldUsed=true;fresh=false;$('#loading').hidden=true;
-  bed=s.bed||null;if(s.xp){[xp,lvl,pts]=s.xp;Object.assign(perks,s.xp[3])}
+  bed=s.bed||null;buildLoad(s.bd);if(s.xp){[xp,lvl,pts]=s.xp;Object.assign(perks,s.xp[3])}
   const p=s.p;P.pos.set(p[0],p[1]+.05,p[2]);P.vel.set(0,0,0);P.yaw=p[3];P.pitch=p[4];P.hp=p[5];P.st=p[6];P.food=p[7];P.water=p[8];P.sick=0;
   inv=s.inv.map(x=>x?{id:x[0],n:x[1]}:null);while(inv.length<36)inv.push(null);time=s.time;day=s.day;dayLen=s.dayLen||600;testMode=!!s.testMode;kills=s.kills||0;gunMag=s.gm??0;reloadT=0;run=s.run||{id:null,ranked:false,nights:0,heads:0,moons:0,over:false};wasBlood=bloodNow();
   msg('Hra načtena. Den '+day+'.');startPlay()},30)}
@@ -6124,7 +6203,7 @@ function update(dt){
  if(P.hp<=0){die();return}
  const it=held();if(it&&it.bow&&mouseL&&!invOpen&&count(118)>0)bowDraw=Math.min(1,bowDraw+dt/.8);else if(!mouseL)bowDraw=0;
  P.atkCd-=dt;updGun(dt);updMining(dt);
- const hit=held();if(mouseR&&hit&&hit.hammer)updUpgrade(dt);else if(mouseR&&!aiming){placeT-=dt;if(placeT<=0){placeT=.25;useItem()}}
+ const hit=held();if(mouseR&&hit&&hit.hammer){if(buildSel==='rozebrat')updDismantle(dt);else if(!PREFABS[buildSel])updUpgrade(dt)}else if(mouseR&&!aiming){placeT-=dt;if(placeT<=0){placeT=.25;useItem()}}
  updSearch(dt);noiseT-=dt;if(sprint&&Math.random()<dt)makeNoise2(14);
  updAnimals(dt);exploreT-=dt;if(exploreT<=0){exploreT=1;explore();if(mapOpen)drawMap()}
  animT-=dt;if(animT<=0){animT=6;if(animals.filter(a=>!a.dead).length<(isNight()?2:5))spawnAnimal()}
@@ -6141,7 +6220,7 @@ function frame(now){
   camera.position.set(P.pos.x+(Math.random()-.5)*shake*.25,P.pos.y+1.62+bob,P.pos.z+(Math.random()-.5)*shake*.25);camera.rotation.set(P.pitch,P.yaw,0);
   const fov=fovOverride||(aiming?46:72);if(Math.abs(camera.fov-fov)>.1){camera.fov+=(fov-camera.fov)*Math.min(1,dt*12);camera.updateProjectionMatrix()}
   for(const id of tDirty)buildTerrain(Math.floor(id/WC),id%WC);tDirty.clear();for(const t of bDirty)rebuildBlocks(t);bDirty.clear();updCracks();updDoors(dt);flash.intensity=flashOn?2.6:0;
-  updateHeld();updViewmodel(dt,moving);vm.visible=true;updHUD(dt);
+  updateHeld();updViewmodel(dt,moving);vm.visible=true;updHUD(dt);updGhost();
  }else if(state==='menu'||state==='load'){
   menuA+=dt*.03;time=.73;const cx=town.x,cz=town.z;camera.position.set(cx+Math.cos(menuA)*44,town.h+18,cz+Math.sin(menuA)*44);camera.lookAt(cx,town.h+2,cz);vm.visible=false;
  }else vm.visible=false;
@@ -6165,9 +6244,184 @@ setTimeout(async()=>{
    set spawnOff(v){spawnOff=!!v},set aim(v){aiming=!!v},set zoom(v){fovOverride=v},vm,
    animalAt:(k,x,z)=>{const y=topSurface(x,z);if(y<0)return null;const a=new Animal(k||'deer',x,y+.02,z);animals.push(a);return a},
    get gun(){return{mag:gunMag,reloadT,ammo:count(123)}},
-   tick:s=>{for(let t=0;t<s&&state==='play';t+=.05)update(.05)}};
+   tick:s=>{for(let t=0;t<s&&state==='play';t+=.05)update(.05)},
+   get camp(){return camp},builds,PREFABS,useItem,buildRMB,updGhost,save,ghostPlan,placeSite,buildHit,dismantle,openCamp,closeCamp,wheelOpenF,wheelClose,
+   set buildSel(v){buildSel=v},get buildSel(){return buildSel},set buildRot(v){buildRot=v}};
  }catch(e){$('#loading').textContent='Chyba při startu: '+e.message;throw e}
 },40);
+
+/* ===== 08-build.js ===== */
+/* ================= stavění ve stylu Wardogs: tábor, kolo staveb, náhled, staveniště ================= */
+// Stavba = šablona bloků. Po položení stojí jako lešení (SCAF), kladivem (levé tlačítko) se dostavuje blok po bloku
+// a každý blok bere materiál ze zásob tábora a pak z batohu. Hotové bloky jsou obyčejné bloky hry, takže kolize,
+// prokousávání, navigace zombíků, praskliny, opravy i vylepšování fungují bez dalšího kódu.
+const CAMP_R=14,CAMP_MAX=999,SITE_MAX=4,CAMP_MATS=[100,101,102,103,104];
+let camp=null;// {x,y,z,st:{id:počet}}
+const builds=new Map(),cellBuild=new Map();let buildNext=1,buildSel=null,buildRot=0;
+// cena a pracnost jednoho bloku (pracnost: kamenné kladivo udělá 0,5 za úder, úder je každých 0,5 s)
+const BCOST={[SANDB]:[[103,2],[102,1]],[PALIS]:[[100,3]],[GABION]:[[101,3],[104,1]],[CONCRETE]:[[101,3],[103,2]],[WIRE]:[[104,1],[102,1]],[SPIKES]:[[100,2]],[DOOR]:[[100,6]],[DOORT]:[]};
+const BWORK={[SANDB]:.8,[PALIS]:1,[GABION]:1.6,[CONCRETE]:2.2,[WIRE]:.6,[SPIKES]:.6,[DOOR]:1.5,[DOORT]:0};
+const HAMMER_N=['','kamenné kladivo','železné kladivo','stavební kladivo'],HAMMER_SPD=[0,1,1.5,2.2];
+// řádky šablony odspodu nahoru, sloupce zleva doprava (z pohledu stavitele)
+function grid(rows,map){const c=[];rows.forEach((r,y)=>[...r].forEach((ch,x)=>{if(map[ch])c.push([x,y,0,map[ch]])}));return c}
+const PREFABS={
+ pytle:{n:'Barikáda z pytlů',tier:1,w:3,cells:grid(['sss','sss'],{s:SANDB}),icon:SANDB,d:'Zeď 3×2 z pytlů s pískem. Jde postavit kdekoli.'},
+ drat:{n:'Ostnatý drát',tier:1,w:3,follow:1,cells:grid(['www'],{w:WIRE}),icon:WIRE,d:'3 m drátu. Zpomalí a poraní každého zombíka, který jím projde.'},
+ bodce:{n:'Řada bodců',tier:1,w:3,follow:1,cells:grid(['bbb'],{b:SPIKES}),icon:SPIKES,d:'3 m bodců – nejlíp před zeď.'},
+ palisada:{n:'Palisáda',tier:2,camp:1,w:3,cells:grid(['ppp','ppp','ppp'],{p:PALIS}),icon:PALIS,d:'Zeď z kmenů 3×3.'},
+ brana:{n:'Brána',tier:2,camp:1,w:3,cells:grid(['pdp','ptp','ppp'],{p:PALIS,d:DOOR,t:DOORT}),icon:DOOR,d:'Palisáda 3×3 s dveřmi uprostřed.'},
+ gabion:{n:'Gabionová zeď',tier:2,camp:1,w:3,cells:grid(['ggg','ggg'],{g:GABION}),icon:GABION,d:'Koše s kamením 3×2 – vydrží víc než kamenná zeď.'},
+ beton:{n:'Betonová zeď',tier:3,camp:1,w:3,cells:grid(['ccc','ccc','ccc'],{c:CONCRETE}),icon:CONCRETE,d:'Nejpevnější zeď 3×3. Kladivem ji vylepšíš na železobeton.'},
+};
+const scafCost=n=>Math.ceil(n/3);
+function pfCost(pf){const m={100:scafCost(pf.cells.filter(c=>c[3]!==DOORT).length)};for(const c of pf.cells)for(const[id,n]of BCOST[c[3]]||[])m[id]=(m[id]||0)+n;return Object.entries(m).map(([id,n])=>[+id,n])}
+const costTxt=l=>l.map(([id,n])=>`${n}× ${IT[id].n}`).join(', ');
+const PFICON={};function pfIcon(k){if(PFICON[k])return PFICON[k];const id=k==='rozebrat'?121:k==='vylepsit'?FRAME:PREFABS[k].icon;return PFICON[k]=ICON[id]||drawIcon(id).toDataURL()}
+
+/* ---------- tábor a materiál ---------- */
+const hTier=()=>{const it=held();return(it&&it.hammer)||0};
+function campIn(x,y,z){return!!camp&&Math.hypot(x-camp.x-.5,z-camp.z-.5)<=CAMP_R&&Math.abs(y-camp.y)<=10}
+const haveMat=(id,uc)=>count(id)+(uc&&camp?camp.st[id]||0:0);
+function takeMats(list,uc){if(!list.every(([id,n])=>haveMat(id,uc)>=n))return false;
+ for(const[id,n]of list){let k=n;if(uc&&camp){const c=Math.min(k,camp.st[id]||0);camp.st[id]=(camp.st[id]||0)-c;k-=c}if(k)removeItem(id,k)}return true}
+function refundMats(m,uc){for(const id in m){let n=m[id];if(n<=0)continue;if(uc&&camp&&CAMP_MATS.includes(+id)){const c=Math.min(n,CAMP_MAX-(camp.st[id]||0));camp.st[id]=(camp.st[id]||0)+c;n-=c}if(n)give(+id,n)}}
+function campPlaced(x,y,z){camp={x,y,z,st:{}};msg('Tábor stojí – kolem je stavební zóna 14 m. E otevře zásoby, Q s kladivem kolo staveb.','g');addXP(10)}
+function campRemoved(i){if(!camp||bi(camp.x,camp.y,camp.z)!==i)return;const had=CAMP_MATS.some(id=>camp.st[id]>0);camp=null;if(campOpen)closeCamp();if(state==='play')msg(had?'Tábor je zničený – zásoby v něm jsou pryč!':'Tábor rozebrán.',had?'r':'')}
+function campRefund(){if(!camp)return;for(const id of CAMP_MATS){const n=camp.st[id]||0;if(n)give(id,n)}camp.st={}}
+
+let campOpen=false;
+function openCamp(){if(!camp)return;campOpen=true;invOpen=true;mouseL=mouseR=false;aiming=false;$('#camp').hidden=false;$('#cross').hidden=true;renderCamp();if(document.pointerLockElement)document.exitPointerLock()}
+function closeCamp(){if(!campOpen)return;campOpen=false;invOpen=false;$('#camp').hidden=true;$('#cross').hidden=false;heldId=-1;if(state==='play')lock()}
+function renderCamp(){if(!camp)return;
+ $('#campMats').innerHTML=CAMP_MATS.map(id=>{const s=camp.st[id]||0,c=count(id);return`<div class="rec ok"><img src="${ICON[id]}" alt=""><div><b>${esc(IT[id].n)}</b><small>v táboře <b class="cn">${s}</b> · v batohu ${c}</small></div><div class="cbtn"><button data-m="${id}" data-a="in10" ${c&&s<CAMP_MAX?'':'disabled'}>+10</button><button data-m="${id}" data-a="in" ${c&&s<CAMP_MAX?'':'disabled'}>Vložit vše</button><button data-m="${id}" data-a="out" ${s?'':'disabled'}>Vybrat 10</button></div></div>`}).join('');
+ const t=hTier()||Math.max(0,...inv.map(s=>s&&IT[s.id].hammer||0));
+ $('#campList').innerHTML=Object.entries(PREFABS).map(([k,pf])=>`<div class="rec${pf.tier<=t?' ok':''}"><img src="${pfIcon(k)}" alt=""><div><b>${esc(pf.n)}</b><small>${esc(pf.d)}</small><small>${esc(costTxt(pfCost(pf)))}</small></div><u class="${pf.tier<=t?'':'no'}">${esc(HAMMER_N[pf.tier])}${pf.camp?'':' · kdekoli'}</u></div>`).join('')}
+$('#camp').addEventListener('click',e=>{if(e.target.closest('#bCampClose')){closeCamp();return}const b=e.target.closest('button[data-m]');if(!b||!camp)return;const id=+b.dataset.m,a=b.dataset.a,s=camp.st[id]||0;
+ if(a==='out'){const n=Math.min(10,s),left=addItem(id,n);camp.st[id]=s-(n-left);if(left)msg('Batoh je plný','r')}
+ else{const n=Math.min(a==='in10'?10:count(id),count(id),CAMP_MAX-s);if(n>0){removeItem(id,n);camp.st[id]=s+n}}
+ sfx('craft',.5);renderCamp();renderHotbar()});
+
+/* ---------- plán stavby pod zaměřovačem ---------- */
+const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
+function cellFree(x,y,z){return x>=1&&z>=1&&x<WX-1&&z<WZ-1&&y>=1&&y<WH-2&&!B(x,y,z)&&densAt(x+.5,y+.5,z+.5)<=.35&&!objSolid(x+.5,y+.5,z+.5)}
+function cellSup(x,y,z){const b=B(x,y-1,z);return(b&&BLK[b].solid&&!BLK[b].h)||densAt(x+.5,y-.05,z+.5)>0}
+function colBase(x,z,y0){for(let y=y0+2;y>=y0-4;y--)if(cellFree(x,y,z)&&cellSup(x,y,z))return y;return null}
+const openSites=()=>{let n=0;for(const b of builds.values())if(b.c.some(c=>blk[c[0]]===SCAF))n++;return n};
+const blocksBody=(x,y,z)=>overlapsCell(P,x,y,z)||zombies.some(zz=>!zz.dead&&overlapsCell(zz,x,y,z));
+function ghostPlan(){const pf=PREFABS[buildSel];if(!pf)return null;
+ const h=pick(5.5,false);if(!h||h.k==='obj')return{ok:false,why:'Namiř na volné místo na zemi',cells:[]};
+ let ax,ay,az;if(h.k==='blk'){ax=h.x+h.nx;ay=h.y+h.ny;az=h.z+h.nz}else{const q=h.k==='ter'?h.prev:new THREE.Vector3().copy(rayO).addScaledVector(rayD,Math.max(0,h.t-.05));ax=Math.floor(q.x);ay=Math.floor(q.y);az=Math.floor(q.z)}
+ const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);let r=Math.abs(fx)>Math.abs(fz)?(fx>0?1:3):(fz>0?2:0);r=(r+buildRot)%4;
+ let F=DIRS[r],R=[-F[1],F[0]];const w=pf.w;let sx=ax-R[0]*(w>>1),sz=az-R[1]*(w>>1),base=colBase(ax,az,ay);
+ if(base===null)return{ok:false,why:'Tady stavět nejde',cells:[]};
+ // přichycení na konec sousední zdi ve stejné ose (stavby navazují)
+ let best=1.7;for(const b of builds.values()){if(Math.abs(b.y-base)>1||Math.abs(b.sx-sx)+Math.abs(b.sz-sz)>12)continue;if(b.R[0]!==R[0]&&b.R[0]!==-R[0]||b.R[1]!==R[1]&&b.R[1]!==-R[1])continue;
+  const bw=PREFABS[b.pf].w,RR=b.R;for(const[cx,cz]of[[b.sx+RR[0]*bw,b.sz+RR[1]*bw],[b.sx-RR[0]*w,b.sz-RR[1]*w]]){const d=Math.hypot(cx-sx,cz-sz);if(d<best){best=d;sx=cx;sz=cz;base=b.y;R=RR;F=[RR[1],-RR[0]]}}}
+ const cells=[];let why='';const fill=pf.cells[0][3];
+ for(let lx=0;lx<w&&!why;lx++){const cx=sx+R[0]*lx,cz=sz+R[1]*lx,cb=colBase(cx,cz,base);if(cb===null){why='Překáží terén, strom nebo jiný blok';break}
+  let y0=base;if(pf.follow){if(Math.abs(cb-base)>2){why='Moc strmý svah';break}y0=cb}
+  else{if(cb>base+1||cb<base-2){why='Moc strmý svah – zkus rovnější místo';break}for(let y=cb;y<base;y++)cells.push([cx,y,cz,fill])}// zvýšení na nerovném terénu
+  for(const[lxx,ly,,t]of pf.cells){if(lxx!==lx)continue;const y=y0+ly;
+   if(!pf.follow&&y<cb){if(t===DOOR||t===DOORT){why='Brána musí stát na rovině';break}continue}// zapuštěno do svahu
+   if(!cellFree(cx,y,cz)){why='Překáží terén, strom nebo jiný blok';break}cells.push([cx,y,cz,t])}}
+ if(!why){const solid=cells.filter(c=>BLK[c[3]].solid);if(solid.some(c=>blocksBody(c[0],c[1],c[2])))why='Stojíš v cestě (nebo zombík)';
+  else if(pf.tier>hTier())why=`Potřebuješ ${HAMMER_N[pf.tier]}`;
+  else if(pf.camp&&!cells.every(c=>campIn(c[0]+.5,c[1],c[2]+.5)))why=camp?'Jen v zóně tábora (14 m)':'Nejdřív postav stavební tábor';
+  else if(openSites()>=SITE_MAX)why='Nejdřív dostav rozestavěné stavby';}
+ return{ok:!why,why,cells,sx,sz,base,R,F}}
+
+/* ---------- staveniště ---------- */
+function placeSite(pl){const pf=PREFABS[buildSel],n=pl.cells.filter(c=>c[3]!==DOORT).length,uc=campIn(pl.sx+.5,pl.base,pl.sz+.5),sc=[[100,scafCost(n)]];
+ if(!takeMats(sc,uc)){msg(`Na lešení potřebuješ ${sc[0][1]}× Dřevo`,'r');return}
+ const id=buildNext++,c=[];for(const[x,y,z,t]of pl.cells){setBlock(x,y,z,SCAF);const i=bi(x,y,z);c.push([i,t]);cellBuild.set(i,id)}
+ c.sort((a,b)=>Math.floor(a[0]/(WX*WZ))-Math.floor(b[0]/(WX*WZ)));
+ builds.set(id,{id,pf:buildSel,c,w:0,sx:pl.sx,sz:pl.sz,y:pl.base,R:pl.R});
+ sfx('place');swingT=.6;const m=pl.cells[pl.cells.length>>1];burstAt(m[0]+.5,m[1]+.5,m[2]+.5,[180,160,90],8);
+ msg(`Staveniště: ${pf.n} – dostav ho kladivem (levé tlačítko)`)}
+function nextPending(b){for(const c of b.c){const[i,t]=c;if(t===DOORT)continue;const cur=blk[i];if(cur===t)continue;if(cur===SCAF)return c;
+  if(!cur){const[x,y,z]=bkey(i);if(cellFree(x,y,z)&&!(BLK[t].solid&&blocksBody(x,y,z)))return c}}return null}
+function siteProg(b){let tot=0,d=0;for(const[i,t]of b.c){if(t===DOORT)continue;tot++;if(blk[i]===t)d++}return[d,tot]}
+function finishCell(b,i,t){const[x,y,z]=bkey(i);
+ if(t===DOOR){const a=B(x,y+1,z);if(a===SCAF||!a&&cellFree(x,y+1,z)){setBlock(x,y+1,z,0);setBlock(x,y,z,DOOR,{rot:b.R[0]?0:Math.PI/2,open:false});setBlock(x,y+1,z,DOORT)}else setBlock(x,y,z,PALIS)}
+ else setBlock(x,y,z,t);
+ burstAt(x+.5,y+.5,z+.5,[150,140,130],8);sfx('place',.7);addXP(1)}
+let bWarnT=0;
+// staveniště pod zaměřovačem: lešení nebo už hotový blok stavby, která ještě není dostavěná
+function siteAt(h){const b=buildAt(h);return b&&b.c.some(c=>blk[c[0]]===SCAF)?b:null}
+function buildHit(){const h=pick(3.2,false),b=siteAt(h);if(!b)return false;
+ const pf=PREFABS[b.pf],tier=hTier();if(pf.tier>tier){msg(`${pf.n}: dostavíš jen s nástrojem ${HAMMER_N[pf.tier]}`,'r');sfx('hit',.4);return true}
+ const uc=campIn(b.sx+.5,b.y,b.sz+.5);b.w+=.5*HAMMER_SPD[tier]*(1+.12*perks.tezar);sfx('hit',.8);burstAt(h.p.x,h.p.y,h.p.z,[170,150,110],4);makeNoise2(14);
+ for(let k=0;k<20;k++){const c=nextPending(b);if(!c){b.w=0;const[d,t]=siteProg(b);msg(d===t?`Postaveno: ${pf.n}`:`${pf.n}: víc toho postavit nejde – něco překáží`,'g');sfx('craft');addXP(4);break}
+  const[i,t]=c,need=BWORK[t];if(b.w<need)break;const cost=BCOST[t]||[];
+  if(!takeMats(cost,uc)){b.w=need;if(performance.now()>bWarnT){bWarnT=performance.now()+2500;msg(`Chybí materiál: ${costTxt(cost)}${uc?' (v táboře ani v batohu)':' (v batohu)'}`,'r')}break}
+  b.w-=need;finishCell(b,i,t);if(!nextPending(b)){b.w=0;msg(`Postaveno: ${pf.n}`,'g');sfx('craft');addXP(4);break}}
+ return true}
+function buildRing(){const b=siteAt(pick(3.2,false));if(!b)return 100.5;const[d,t]=siteProg(b);
+ const nx=nextPending(b),f=nx?Math.min(1,b.w/(BWORK[nx[1]]||1)):0;return 100.5*(1-clamp((d+f)/t,0,1))}
+
+/* ---------- rozebírání ---------- */
+const dis={id:0,t:0};
+function liveCell(i,t){const cur=blk[i];return!!cur&&(cur===t||cur===SCAF||(t===CONCRETE&&cur===REINF))}
+function buildAt(h){if(!h||h.k!=='blk')return null;const b=builds.get(cellBuild.get(bi(h.x,h.y,h.z)));if(!b)return null;const c=b.c.find(c=>c[0]===bi(h.x,h.y,h.z));return c&&liveCell(c[0],c[1])?b:null}
+function updDismantle(dt){const ring=$('#ring circle'),b=buildAt(pick(3.2,false));if(!b){dis.id=0;ring.style.strokeDashoffset=100.5;return}
+ if(dis.id!==b.id){dis.id=b.id;dis.t=0}dis.t+=dt*(.6+.4*hTier());swingT=Math.max(swingT,.7);if(Math.random()<dt*4)sfx('hit',.6);ring.style.strokeDashoffset=100.5*(1-clamp(dis.t/1.6,0,1));
+ if(dis.t>=1.6){dismantle(b);dis.id=0;dis.t=0;ring.style.strokeDashoffset=100.5}}
+function dismantle(b){const ref={},pf=PREFABS[b.pf];let sc=0;const uc=campIn(b.sx+.5,b.y,b.sz+.5);
+ for(const[i,t]of b.c){if(!liveCell(i,t))continue;if(blk[i]===SCAF)sc++;else for(const[id,n]of BCOST[t]||[])ref[id]=(ref[id]||0)+n;cellBuild.delete(i);const[x,y,z]=bkey(i);setBlock(x,y,z,0)}
+ for(const id in ref)ref[id]=Math.floor(ref[id]/2);ref[100]=(ref[100]||0)+Math.floor(sc/3);builds.delete(b.id);
+ const back=Object.entries(ref).filter(e=>e[1]>0).map(([id,n])=>[+id,n]);refundMats(ref,uc);sfx('break');addXP(2);
+ msg(`Rozebráno: ${pf.n}`+(back.length?` · vráceno ${costTxt(back)}${uc?' do tábora':''}`:''),'g')}
+
+/* ---------- kolo staveb (Q s kladivem) ---------- */
+const WITEMS=[...Object.keys(PREFABS),'rozebrat','vylepsit'],WNAME_={rozebrat:'Rozebrat stavbu',vylepsit:'Vylepšovat bloky'};
+let wheelOpen=false,wHover=-1;const wv={x:0,y:0};
+function wheelOpenF(){const it=held();if(!it||!it.hammer){msg('Kolo staveb: vezmi do ruky kladivo.');return}
+ wheelOpen=true;mouseL=mouseR=false;wv.x=wv.y=0;wHover=WITEMS.indexOf(buildSel||'vylepsit');renderWheel();$('#wheel').hidden=false}
+function wheelMove(dx,dy){wv.x+=dx;wv.y+=dy;const l=Math.hypot(wv.x,wv.y);if(l>70){wv.x*=70/l;wv.y*=70/l}
+ if(l>26){const n=WITEMS.length,a=Math.atan2(wv.x,-wv.y);const k=((Math.round(a/(Math.PI*2/n))%n)+n)%n;if(k!==wHover){wHover=k;updWheel();sfx('click',.25)}}}
+function wheelClose(apply){if(!wheelOpen)return;wheelOpen=false;$('#wheel').hidden=true;
+ if(apply&&wHover>=0){const k=WITEMS[wHover];buildSel=k==='vylepsit'?null:k;buildRot=0;$('#itemName').textContent=WNAME_[k]||PREFABS[k].n;nameT=1.6}}
+function wLock(k){const pf=PREFABS[k];if(!pf)return'';if(pf.tier>hTier())return`Potřebuješ ${HAMMER_N[pf.tier]}`;if(pf.camp&&!camp)return'Jen v zóně stavebního tábora';return''}
+function renderWheel(){const n=WITEMS.length,R=148;
+ $('#wheel .items').innerHTML=WITEMS.map((k,i)=>{const a=i/n*Math.PI*2;return`<div class="wi${wLock(k)?' lock':''}${k==='rozebrat'?' dis':''}" data-i="${i}" style="left:${(Math.sin(a)*R).toFixed(1)}px;top:${(-Math.cos(a)*R).toFixed(1)}px"><img src="${pfIcon(k)}" alt=""><span>${esc(WNAME_[k]||PREFABS[k].n)}</span></div>`}).join('');updWheel()}
+function updWheel(){document.querySelectorAll('#wheel .wi').forEach(e=>e.classList.toggle('on',+e.dataset.i===wHover));const k=WITEMS[wHover],pf=PREFABS[k],c=$('#wcen');if(!k){c.innerHTML='';return}
+ if(!pf){c.innerHTML=`<b>${esc(WNAME_[k])}</b><small>${k==='rozebrat'?'Drž pravé tlačítko na stavbě z kola. Vrátí polovinu materiálu.':'Pravé tlačítko vylepšuje bloky, levé opravuje.'}</small>`;return}
+ const lk=wLock(k);c.innerHTML=`<b>${esc(pf.n)}</b><small>${esc(pf.d)}</small><small class="cost">${esc(costTxt(pfCost(pf)))}</small>${lk?`<small class="lk">${esc(lk)}</small>`:pf.camp?'<small>jen v zóně tábora</small>':''}`}
+
+/* ---------- náhled (duch) a HUD ---------- */
+let ghost=null,ghostL=null,lastBuildTxt='',pruneT=0;const gM=new THREE.Matrix4(),gS=new THREE.Vector3(),gQ=new THREE.Quaternion(),gP=new THREE.Vector3();
+function initGhost(){ghost=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0x62d24e,transparent:true,opacity:.26,depthWrite:false}),64);ghost.count=0;ghost.frustumCulled=false;ghost.renderOrder=5;scene.add(ghost);
+ ghostL=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x9fe38a,transparent:true,opacity:.9,depthWrite:false}));ghostL.frustumCulled=false;ghostL.renderOrder=6;scene.add(ghostL)}
+const EDG=[[0,0,0,1,0,0],[0,1,0,1,1,0],[0,0,1,1,0,1],[0,1,1,1,1,1],[0,0,0,0,1,0],[1,0,0,1,1,0],[0,0,1,0,1,1],[1,0,1,1,1,1],[0,0,0,0,0,1],[1,0,0,1,0,1],[0,1,0,0,1,1],[1,1,0,1,1,1]];
+function drawGhost(cells,col){if(!ghost)initGhost();const n=Math.min(cells.length,64),pos=new Float32Array(n*72);
+ for(let k=0;k<n;k++){const[x,y,z,t]=cells[k],hh=BLK[t].solid?1:.6;gS.set(1.01,hh,1.01);gP.set(x+.5,y+hh/2,z+.5);gM.compose(gP,gQ,gS);ghost.setMatrixAt(k,gM);
+  EDG.forEach((e,j)=>{for(let v=0;v<2;v++){const o=k*72+j*6+v*3;pos[o]=x+e[v*3];pos[o+1]=y+e[v*3+1]*hh;pos[o+2]=z+e[v*3+2]}})}
+ ghost.count=n;ghost.instanceMatrix.needsUpdate=true;ghost.material.color.setHex(col);ghostL.material.color.setHex(col);
+ ghostL.geometry.setAttribute('position',new THREE.BufferAttribute(pos,3));ghostL.geometry.computeBoundingSphere();ghost.visible=ghostL.visible=n>0}
+function hideGhost(){if(ghost)ghost.visible=ghostL.visible=false}
+function buildTxt(s){if(s!==lastBuildTxt){lastBuildTxt=s;const e=$('#build');e.innerHTML=s;e.hidden=!s}}
+function updGhost(){
+ pruneT-=1/60;if(pruneT<=0){pruneT=3;for(const[id,b]of builds)if(!b.c.some(c=>liveCell(c[0],c[1])))builds.delete(id)}
+ const it=held();if(state!=='play'||invOpen||wheelOpen||!it||!it.hammer){hideGhost();buildTxt(it&&it.hammer&&!invOpen?lastBuildTxt:'');return}
+ const zone=camp?(campIn(P.pos.x,P.pos.y,P.pos.z)?' · <i class="ok">v zóně tábora</i>':' · mimo zónu tábora'):'';
+ if(buildSel==='rozebrat'){const b=buildAt(pick(3.2,false));if(b)drawGhost(b.c.filter(c=>liveCell(c[0],c[1])).map(c=>[...bkey(c[0]),c[1]===DOORT?DOOR:c[1]]),0xd8423a);else hideGhost();
+  buildTxt(`<b>Rozebrat stavbu</b> · drž pravé tlačítko na stavbě · Q kolo staveb${zone}`);return}
+ const pl=ghostPlan();if(pl&&siteAt(pick(3.2,false))){hideGhost();buildTxt(`<b>${esc(PREFABS[buildSel].n)}</b> · levým tlačítkem dostav staveniště${zone}`);return}
+ if(!pl){hideGhost();buildTxt(`<b>Vylepšování bloků</b> · Q kolo staveb${zone}`);return}
+ drawGhost(pl.cells,pl.ok?0x62d24e:0xd8423a);const pf=PREFABS[buildSel];
+ buildTxt(`<b>${esc(pf.n)}</b> · pravé položit · R otočit · Q kolo staveb${zone}`+(pl.ok?'':`<br><i class="no">${esc(pl.why)}</i>`))}
+function buildRMB(){if(buildSel==='rozebrat'){dis.id=0;dis.t=0;return true}if(!PREFABS[buildSel])return false;if(siteAt(pick(3.2,false)))return true;const pl=ghostPlan();if(!pl.ok){msg(pl.why,'r');sfx('hit',.35);return true}placeSite(pl);return true}
+function buildRotate(){const it=held();if(!it||!it.hammer||!PREFABS[buildSel])return false;buildRot=(buildRot+1)%4;sfx('click',.4);return true}
+// popisek zaměřeného bloku
+function buildLabel(h,n){if(h.b===CAMP)return n+' · E zásoby';const b=builds.get(cellBuild.get(bi(h.x,h.y,h.z)));if(!b)return n;const pf=PREFABS[b.pf];
+ if(h.b===SCAF||b.c.some(c=>blk[c[0]]===SCAF)){const[d,t]=siteProg(b);return`Staveniště: ${pf.n} ${d}/${t} · levé tlačítko kladivem stavět`}
+ return buildSel==='rozebrat'&&held()&&held().hammer?n+' · drž pravé: rozebrat':n}
+
+/* ---------- ukládání ---------- */
+function buildSave(){return{camp,n:buildNext,b:[...builds.values()].map(b=>[b.id,b.pf,Math.round(b.w*100)/100,b.sx,b.sz,b.y,b.R[0],b.R[1],b.c.flat()])}}
+function buildLoad(d){builds.clear();cellBuild.clear();camp=null;buildNext=1;buildSel=null;buildRot=0;if(!d)return;
+ if(d.camp&&blk[bi(d.camp.x,d.camp.y,d.camp.z)]===CAMP)camp={x:d.camp.x,y:d.camp.y,z:d.camp.z,st:d.camp.st||{}};buildNext=d.n||1;
+ for(const[id,pf,w,sx,sz,y,r0,r1,cf]of d.b||[]){if(!PREFABS[pf])continue;const c=[];for(let k=0;k<cf.length;k+=2){c.push([cf[k],cf[k+1]]);cellBuild.set(cf[k],id)}builds.set(id,{id,pf,w,sx,sz,y,R:[r0,r1],c})}}
 
 }
 </script>

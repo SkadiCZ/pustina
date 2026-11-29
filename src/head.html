@@ -131,6 +131,20 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
 .big{font-family:'Black Ops One',sans-serif;font-size:clamp(44px,7vw,80px);line-height:1;color:var(--blood)}
 @media (max-width:900px){#inv .wrap{grid-template-columns:minmax(0,1fr)}#bag{grid-template-columns:repeat(9,minmax(0,1fr))}#bag .slot{width:auto;aspect-ratio:1;height:auto}}
 @media (max-width:640px){.slot{width:36px;height:36px}.slot img{width:26px;height:26px}#stats{width:46vw}.bar{grid-template-columns:44px 1fr 26px;font-size:13px}#itemName{bottom:62px}.screen{background:rgba(8,9,10,.82)}}
+#build{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-left:3px solid #d8b02a;padding:3px 12px;font-weight:600;font-size:15px;text-align:center;white-space:nowrap;text-shadow:0 1px 2px #000}
+#build b{color:#e8c95a}#build i{font-style:normal}#build i.no{color:#ff7b7b}#build i.ok{color:#9fd38a}
+#wheel{position:absolute;left:50%;top:50%;width:0;height:0}
+#wheel::before{content:'';position:absolute;left:-206px;top:-206px;width:412px;height:412px;border-radius:50%;background:radial-gradient(circle,rgba(10,11,12,.93) 94px,rgba(216,176,42,.35) 95px,rgba(216,176,42,.35) 96px,rgba(14,15,17,.84) 97px,rgba(14,15,17,.84) 196px,transparent 197px)}
+#wheel .wi{position:absolute;width:86px;margin:-40px 0 0 -43px;display:grid;justify-items:center;gap:2px;padding:6px 2px 4px;border:1px solid transparent;font-weight:600;font-size:13px;line-height:1.1;text-align:center;text-shadow:0 1px 2px #000}
+#wheel .wi img{width:40px;height:40px;image-rendering:pixelated}
+#wheel .wi.on{border-color:#d8b02a;background:rgba(216,176,42,.16)}#wheel .wi.lock{opacity:.42}
+#wheel .wi.dis img{filter:sepia(1) hue-rotate(-40deg) saturate(3)}
+#wcen{position:absolute;left:-84px;top:-70px;width:168px;height:140px;display:grid;align-content:center;gap:3px;text-align:center;font-size:13px;color:var(--mute);line-height:1.2}
+#wcen b{font-family:'Black Ops One',sans-serif;font-weight:400;font-size:18px;color:var(--bone);line-height:1.05}#wcen .cost{color:var(--bone)}#wcen .lk{color:#ff7b7b;font-weight:700}
+.cwrap{width:min(760px,100%);display:grid;gap:10px;max-height:calc(100vh - 60px);overflow:auto}.cwrap h3{font-family:'Black Ops One',sans-serif;font-weight:400;font-size:22px;margin:8px 0 0}
+#campMats,#campList{display:grid;gap:6px}.cbtn{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.cbtn button{font-size:15px;padding:4px 10px;min-height:36px}.rec small .cn{display:inline;font-size:15px;color:var(--bone)}
+#campList .rec u{margin:0;white-space:nowrap}
+@media (max-width:640px){#campMats .rec{grid-template-columns:40px minmax(0,1fr)}.cbtn{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){#hurt,#bloodv,.bar i b{transition:none}}
 </style>
 </head>
@@ -153,6 +167,8 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
     <div class="xp"><i><b id="xpb"></b></i><span id="xpl">Úroveň 1</span></div>
   </div>
   <div id="itemName"></div>
+  <div id="build" hidden></div>
+  <div id="wheel" hidden><div class="items"></div><div id="wcen"></div></div>
   <div id="hotbar"></div>
   <div id="ammo" hidden><small>PISTOLE · R PŘEBÍT</small><b>12</b> <span>/ 36</span></div>
   <div id="hint" hidden>Klikni do hry pro ovládání myší</div>
@@ -185,7 +201,8 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
       <b>1–9, kolečko</b><span>výběr na opasku</span>
       <b>E</b><span>prohledat, otevřít dveře · jinak batoh</span>
       <b>Tab</b><span>batoh, výroba a dovednosti</span>
-      <b>R</b><span>přebít pistoli</span>
+      <b>R</b><span>přebít pistoli · s kladivem otočit stavbu</span>
+      <b>Q</b><span>s kladivem v ruce: kolo staveb (pytle, drát, palisády, brána, zdi) – pohni myší a pusť</span>
       <b>L / M</b><span>baterka / mapa</span>
       <b>F</b><span>napít se z vody / nabrat ji do sklenice</span>
       <b>C</b><span>plížení</span>
@@ -242,6 +259,12 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
  <p class="note">Zkopíruj prompt, vlož ho do Gemini (nebo jiného generátoru obrázků) a výsledný obrázek sem nahraj. Hra z něj sama dopočítá reliéf. Zvuky nahraj jako MP3, OGG nebo WAV.</p>
  <div id="alist"></div><p class="note" id="anote"></p>
  <div class="btns"><button class="main" id="bAssetsApply">Použít a restartovat</button><button id="bAssetsBack">Zpět</button></div></div></div>
+<div class="screen center" id="camp" hidden><div class="mapwrap cwrap">
+ <div class="invhead"><h2>Stavební tábor</h2><span>E nebo Esc zavře</span></div>
+ <p class="note">Stavby v zóně tábora (14 m, žlutý kruh na mapě) berou materiál nejdřív odsud, potom z batohu. Kolo staveb otevřeš klávesou Q s kladivem v ruce. Když tábor zničí zombíci, zásoby v něm jsou pryč – když ho rozebereš sekerou, dostaneš je zpět.</p>
+ <div id="campMats"></div>
+ <h3>Stavby</h3><div id="campList"></div>
+ <div class="btns"><button class="main" id="bCampClose">Zavřít</button></div></div></div>
 <div class="screen center" id="map" hidden><div class="mapwrap"><div class="invhead"><h2>Mapa</h2><span>M nebo Esc zavře</span></div><canvas id="mapc" width="640" height="640"></canvas></div></div>
 <div id="hand" hidden></div>
 <div id="loading">Generuji pustinu…</div>
