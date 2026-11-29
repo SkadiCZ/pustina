@@ -400,10 +400,25 @@ function vmInit(){
  vmLayer(vm);vmParts={arm,item,left,skin,mlight};setHandPose('fist');
 }
 function setHandPose(k){for(const n in vmParts.arm.userData.hands)vmParts.arm.userData.hands[n].visible=n===k}
-const fiber=()=>VMAT(new THREE.MeshLambertMaterial({color:lin(0xb0a072)}));
+// materiály nástrojů (PBR, odlesky z VM_ENV); dřevo násad je ohlazené s letokruhy, ne kůra
+function woodTex(){if(TEX.woodG)return TEX.woodG;const N=256,c=mkCanvas(N),g=c.getContext('2d'),n=nfbm(N,3,24,3,611),f=nfbm(N,64,4,2,612),I=g.createImageData(N,N);
+ for(let i=0;i<N*N;i++){const x=i%N,gr=Math.sin(x*.21+n[i]*9)*.5+.5,v=.78+gr*.16+f[i]*.12;I.data.set([138*v,108*v,78*v,255],i*4)}g.putImageData(I,0,0);return TEX.woodG=mkTex(c,1)}
+const fiber=()=>VMAT(new THREE.MeshStandardMaterial({map:TEX.cl||(TEX.cl=mkTex(TEXC.cloth,1)),color:lin(0xc8b488),roughness:1}));
+const wood=()=>VMAT(new THREE.MeshStandardMaterial({map:woodTex(),color:0xe0d8d0,roughness:.82}));
+const stone=()=>VMAT(triplanarMat(new THREE.MeshStandardMaterial({color:0xffffff,roughness:.85}),[{map:TEX.rock||(TEX.rock=mkTex(TEXC.rock,1)),color:0xd8d4cc,scale:7}],{key:'stoneT'}));
+const metal=()=>{const w=gunWearTex();return VMAT(new THREE.MeshStandardMaterial({roughnessMap:w.r,color:lin(0xb4b9be),metalness:.95,roughness:.8}))};
+// omotávka: šroubovice provázku kolem násady
+function lashing(r,y0,y1,turns,tr=.0034){const c=new THREE.Curve();c.getPoint=(t,o=new THREE.Vector3())=>{const a=t*turns*Math.PI*2;return o.set(Math.cos(a)*r,y0+(y1-y0)*t,Math.sin(a)*r)};return new THREE.TubeGeometry(c,turns*14,tr,5)}
+// kamenné hlavy (SDF): štípaný kámen s plochými lomy
+function axeHeadModel(){const it=[{s:SDF.ell(0,0,.05,.028,.058,.095),k:0}],cut=(nx,ny,nz,d)=>{const l=Math.hypot(nx,ny,nz);it.push({s:{b:[-1,-1,-1,1,1,1],f:(x,y,z)=>(x*nx+y*ny+z*nz)/l-d},int:1,k:.004})};
+ cut(1,0,.24,.034);cut(-1,0,.24,.034);cut(0,1,.15,.05);cut(0,-1,.1,.05);cut(.4,.6,.3,.06);cut(-.5,-.4,.35,.055);
+ return SDF.model(it,{disp:(x,y,z)=>vnoise3(x*60,y*60,z*60)*.003+vnoise3(x*160,y*160,z*160)*.001,dispMax:.006})}
+function hammerHeadModel(){const it=[{s:SDF.ell(0,0,0,.042,.044,.09),k:0}],cut=(nx,ny,nz,d)=>{const l=Math.hypot(nx,ny,nz);it.push({s:{b:[-1,-1,-1,1,1,1],f:(x,y,z)=>(x*nx+y*ny+z*nz)/l-d},int:1,k:.008})};
+ cut(0,0,1,.078);cut(0,0,-1,.07);cut(1,.2,0,.036);cut(-.3,1,.1,.038);
+ return SDF.model(it,{disp:(x,y,z)=>vnoise3(x*45,y*45,z*45)*.004+vnoise3(x*130,y*130,z*130)*.0012,dispMax:.008})}
+SDFQ.fn(axeHeadModel,hammerHeadModel);SDFQ.add('axeHead',{fn:'axeHeadModel',args:[],cell:.0022,opt:{ao:.006},cost:1});SDFQ.add('hammerHead',{fn:'hammerHeadModel',args:[],cell:.0026,opt:{ao:.008},cost:1});
 function extr(sh,d,bev){const g=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:bev>0,bevelThickness:bev,bevelSize:bev,bevelSegments:1,curveSegments:8});g.translate(0,0,-d/2);g.rotateY(-Math.PI/2);return g}
 function blade(pts,d,bev){const sh=new THREE.Shape();sh.moveTo(pts[0][0],pts[0][1]);for(const p of pts.slice(1))sh.lineTo(p[0],p[1]);sh.lineTo(pts[0][0],pts[0][1]);return extr(sh,d,bev)}
-const wood=()=>VMAT(new THREE.MeshLambertMaterial({map:TEX.bark||(TEX.bark=mkTex(TEXC.bark,1)),color:0xd8c0a0})),stone=()=>VMAT(new THREE.MeshLambertMaterial({map:TEX.rock||(TEX.rock=mkTex(TEXC.rock,1))})),metal=()=>VMAT(new THREE.MeshPhongMaterial({color:0xb8c0c8,shininess:90,specular:0xffffff}));
 function gunWearTex(){if(TEX.gunW)return TEX.gunW;const N=512,r=rng(901),n=nfbm(N,8,8,4,902),f=nfbm(N,40,40,2,903);
  const c=mkCanvas(N),g=c.getContext('2d'),cr=mkCanvas(N),gr=cr.getContext('2d'),cm=mkCanvas(N),gm=cm.getContext('2d'),cp=mkCanvas(N),gp=cp.getContext('2d'),cb=mkCanvas(N),gb=cb.getContext('2d');
  const I=g.createImageData(N,N),R=gr.createImageData(N,N),M=gm.createImageData(N,N),Pp=gp.createImageData(N,N),Pb=gb.createImageData(N,N);
@@ -415,20 +430,19 @@ function gunWearTex(){if(TEX.gunW)return TEX.gunW;const N=512,r=rng(901),n=nfbm(
  const T=(cv,srgb)=>{const t=mkTex(cv,1,srgb);t.repeat.set(14,14);return t};return TEX.gunW={c:T(c,true),r:T(cr,false),m:T(cm,false),p:T(cp,true),pb:T(cb,false)}}
 function vmModel(id){
  const g=new THREE.Group(),it=IT[id],add=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.renderOrder=20;g.add(m);return m};
- const handle=(l)=>add(new THREE.CylinderGeometry(.018,.022,l,8),wood(),0,l*.32,0);
+ const handle=(l)=>{const pr=[[.001,-l*.2],[.02,-l*.2],[.023,-l*.17],[.0185,-l*.1],[.0175,l*.4],[.016,l*.82],[.001,l*.83]].map(([r,y])=>new THREE.Vector2(r,y));return add(new THREE.LatheGeometry(pr,14),wood(),0,0,0)};
  switch(it.model){
   // tvary čepelí: obrys v rovině (z,y), vytažení do tloušťky v ose x
-  case'axe':{handle(.55);const h=add(blade([[-.02,-.045],[.045,-.055],[.115,-.095],[.15,-.01],[.13,.09],[.05,.06],[-.025,.05]],.042,.009),stone(),0,.42,.012);
-   for(const y of[.395,.445])add(new THREE.TorusGeometry(.025,.006,5,10),fiber(),0,y,0,Math.PI/2);break}
+  case'axe':{handle(.55);add(SDFQ.get('axeHead'),stone(),0,.42,.004);add(lashing(.021,.37,.47,7),fiber(),0,0,0);add(lashing(.024,.4,.44,3,.0038),fiber(),0,0,0,0,1,0);break}
   case'shovel':{handle(.6);const sh=new THREE.Shape();sh.moveTo(-.07,0);sh.lineTo(-.074,.13);sh.quadraticCurveTo(-.05,.21,0,.23);sh.quadraticCurveTo(.05,.21,.074,.13);sh.lineTo(.07,0);sh.lineTo(-.07,0);
-   add(extr(sh,.012,.004),stone(),0,.46,0);for(const y of[.45,.49])add(new THREE.TorusGeometry(.024,.006,5,10),fiber(),0,y,0,Math.PI/2);break}
+   add(extr(sh,.012,.004),stone(),0,.46,0);add(lashing(.02,.43,.5,6),fiber(),0,0,0);break}
   case'club':{const pr=[[.02,-.12],[.024,0],[.03,.15],[.045,.3],[.056,.42],[.05,.48],[.03,.505],[.001,.512]].map(([r,y])=>new THREE.Vector2(r,y));add(new THREE.LatheGeometry(pr,10),wood(),0,0,0);
    const nl=metal();for(let k=0;k<7;k++){const a=k*2.4,y=.33+(k%3)*.05,rr=.048+(k%3)*.004;add(new THREE.CylinderGeometry(.004,.002,.04,4),nl,Math.cos(a)*rr,y,Math.sin(a)*rr,0,-a,Math.PI/2)}break}
-  case'machete':{const dk=VMAT(new THREE.MeshLambertMaterial({color:lin(0x1e1c1a)}));add(new THREE.BoxGeometry(.026,.14,.034),dk,0,0,0);for(const y of[-.035,.025])add(new THREE.CylinderGeometry(.006,.006,.028,8),metal(),0,y,0,0,0,Math.PI/2);
+  case'machete':{const dk=VMAT(new THREE.MeshStandardMaterial({color:lin(0x1e1c1a),roughness:.6}));add(new THREE.BoxGeometry(.026,.14,.034),dk,0,0,0);for(const y of[-.035,.025])add(new THREE.CylinderGeometry(.006,.006,.028,8),metal(),0,y,0,0,0,Math.PI/2);
    add(new THREE.BoxGeometry(.03,.012,.05),metal(),0,.074,0);add(blade([[-.022,.08],[.026,.08],[.034,.36],[.03,.46],[.008,.53],[-.016,.52],[-.026,.44]],.005,.0015),metal(),0,0,0);break}
   case'pick':{handle(.55);const cv=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,.37,-.2),new THREE.Vector3(0,.47,0),new THREE.Vector3(0,.37,.2));add(new THREE.TubeGeometry(cv,12,.015,7),metal(),0,0,0);
    for(const sd of[-1,1]){const c=new THREE.ConeGeometry(.015,.06,7);add(c,metal(),0,.355,sd*.225,sd*-2.2,0,0)}add(new THREE.BoxGeometry(.04,.05,.05),metal(),0,.42,0);break}
-  case'hammer':{handle(.45);add(new THREE.CylinderGeometry(.034,.038,.17,8),stone(),0,.34,.01,Math.PI/2);for(const y of[.31,.37])add(new THREE.TorusGeometry(.023,.006,5,10),fiber(),0,y,0,Math.PI/2);break}
+  case'hammer':{handle(.45);add(SDFQ.get('hammerHead'),stone(),0,.35,.0);add(lashing(.021,.3,.4,7),fiber(),0,0,0);add(lashing(.046,.33,.37,2,.004),fiber(),0,0,0,Math.PI/2,0,0);break}
   case'pistol':{
    // Obecná polymerová pistole (bez značky). Profily jsou v rovině (z,y), z<0 je vpřed; osa hlavně y≈.083.
    const wt=gunWearTex(),steel=VMAT(new THREE.MeshStandardMaterial({map:wt.c,roughnessMap:wt.r,metalnessMap:wt.m,color:0xffffff,metalness:1,roughness:1})),
