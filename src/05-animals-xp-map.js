@@ -119,18 +119,18 @@ let noiseT=0;const noisePos=new THREE.Vector3();
 function makeNoise2(r=26){noiseT=4;noisePos.copy(P.pos);noiseR=r}let noiseR=26;
 
 /* ================= mapa ================= */
-const explored=new Uint8Array(40*40);let mapBase=null;
+const EXN=Math.ceil(WX/4),explored=new Uint8Array(EXN*EXN);let mapBase=null;// odhalená mapa po 4×4 m
 function buildMapBase(){const S=WX,c=mkCanvas(S),g=c.getContext('2d'),img=g.createImageData(S,S),d=img.data;
  for(let z=0;z<S;z++)for(let x=0;x<S;x++){const h=HT[z*GX+x],o=(z*S+x)*4;let col;
   if(h<SEA)col=[40,70,86];else if(ROADM[z*GX+x])col=[64,64,66];else{const sl=Math.abs(HT[z*GX+x+1]-h)+Math.abs(HT[(z+1)*GX+x]-h);col=sl>1.2?[110,104,96]:h<SEA+1.1?[170,156,116]:[78,98,52];const k=clamp((h-20)*1.3,-20,26)-clamp((HT[(z+1)*GX+x+1]-h)*18,-30,30);col=col.map(v=>v+k)}
   let top=0;for(let y=WH-1;y>0;y--){const b=blk[(y*WZ+z)*WX+x];if(b&&BLK[b].kind==='cube'||b===ROOF){top=b;break}}if(top)col=top===ROOF?[46,42,40]:[150,140,128];
   d[o]=col[0];d[o+1]=col[1];d[o+2]=col[2];d[o+3]=255}
  g.putImageData(img,0,0);for(const o of objs)if((o.t==='pine'||o.t==='oak')&&o.alive){g.fillStyle=o.t==='pine'?'rgba(24,52,30,.9)':'rgba(44,74,30,.9)';g.beginPath();g.arc(o.x,o.z,1.4,0,6.3);g.fill()}mapBase=c}
-function explore(){const cx=Math.floor(P.pos.x/4),cz=Math.floor(P.pos.z/4);for(let z=cz-9;z<=cz+9;z++)for(let x=cx-9;x<=cx+9;x++){if(x<0||z<0||x>=40||z>=40)continue;if((x-cx)**2+(z-cz)**2<=81)explored[z*40+x]=1}}
+function explore(){const cx=Math.floor(P.pos.x/4),cz=Math.floor(P.pos.z/4);for(let z=cz-9;z<=cz+9;z++)for(let x=cx-9;x<=cx+9;x++){if(x<0||z<0||x>=EXN||z>=EXN)continue;if((x-cx)**2+(z-cz)**2<=81)explored[z*EXN+x]=1}}
 let mapOpen=false;
 function drawMap(){const cv=$('#mapc'),S=cv.width,g=cv.getContext('2d'),k=S/WX;g.imageSmoothingEnabled=true;g.drawImage(mapBase,0,0,S,S);
- g.fillStyle='rgba(10,11,12,.9)';for(let z=0;z<40;z++)for(let x=0;x<40;x++)if(!explored[z*40+x])g.fillRect(Math.round(x*4*k),Math.round(z*4*k),Math.round((x+1)*4*k)-Math.round(x*4*k),Math.round((z+1)*4*k)-Math.round(z*4*k));
- if(explored[Math.floor(town.z/4)*40+Math.floor(town.x/4)]){g.font='600 15px "Barlow Condensed",sans-serif';g.fillStyle='#ebe5d6';g.textAlign='center';g.fillText('Městečko',town.x*k,(town.z-town.R-4)*k)}
+ g.fillStyle='rgba(10,11,12,.9)';for(let z=0;z<EXN;z++)for(let x=0;x<EXN;x++)if(!explored[z*EXN+x])g.fillRect(Math.round(x*4*k),Math.round(z*4*k),Math.round((x+1)*4*k)-Math.round(x*4*k),Math.round((z+1)*4*k)-Math.round(z*4*k));
+ g.font='600 15px "Barlow Condensed",sans-serif';g.fillStyle='#ebe5d6';g.textAlign='center';for(const q of pois){const ex=clamp(Math.floor(q.x/4),0,EXN-1),ez=clamp(Math.floor((q.z+6)/4),0,EXN-1);if(explored[ez*EXN+ex])g.fillText(q.n,q.x*k,q.z*k)}
  if(bed){g.fillStyle='#8fbf5a';g.fillRect(bed.x*k-5,bed.z*k-3,10,6)}
  g.save();g.translate(P.pos.x*k,P.pos.z*k);g.rotate(-P.yaw);g.fillStyle='#c8242b';g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();g.moveTo(0,-9);g.lineTo(6,7);g.lineTo(0,3);g.lineTo(-6,7);g.closePath();g.fill();g.stroke();g.restore()}
 function toggleMap(){mapOpen=!mapOpen;$('#map').hidden=!mapOpen;if(mapOpen){if(!mapBase)buildMapBase();drawMap()}}

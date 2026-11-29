@@ -110,10 +110,10 @@ function drawIcon(id){
 function genIcons(){for(const k in IT){ICANV[k]=drawIcon(+k);ICON[k]=ICANV[k].toDataURL()}}
 
 /* ================= svět: hustota terénu + bloky + objekty ================= */
-const CS=16,WC=10,WX=CS*WC,WZ=WX,WH=64,SEA=18.6;
+const CS=16,WC=24,WX=CS*WC,WZ=WX,WH=64,SEA=18.6;
 const GX=WX+1,GZ=WZ+1;
 const dens=new Float32Array(GX*GZ*WH),gmat=new Uint8Array(GX*GZ*WH);
-const HT=new Float32Array(GX*GZ),ROADM=new Uint8Array(GX*GZ),RESV=new Uint8Array(GX*GZ);
+const HT=new Float32Array(GX*GZ),ROADM=new Uint8Array(GX*GZ),RESV=new Uint8Array(GX*GZ),ROADD=new Float32Array(GX*GZ),FIELD=new Uint8Array(GX*GZ);
 const M_GRASS=1,M_DIRT=2,M_ROCK=3,M_SAND=4,M_ROAD=5;
 const gi=(x,y,z)=>(y*GZ+z)*GX+x;
 function D(x,y,z){if(y<0)return 1;if(y>=WH)return -1;if(x<0)x=0;else if(x>WX)x=WX;if(z<0)z=0;else if(z>WZ)z=WZ;return dens[(y*GZ+z)*GX+x]}
@@ -137,39 +137,73 @@ function blockSolidAt(b,x,y,z,fy){const d=BLK[b];if(d.kind==='door'||d.kind==='d
 function solidAt(x,y,z){if(x<.3||z<.3||x>WX-.3||z>WZ-.3)return true;const fx=Math.floor(x),fy=Math.floor(y),fz=Math.floor(z),b=B(fx,fy,fz);if(b&&blockSolidAt(b,fx,fy,fz,y-fy))return true;if(densAt(x,y,z)>0)return true;return objSolid(x,y,z)}
 function addObj(o){o.id=objs.length;o.alive=true;objs.push(o);const R=o.br||o.r||1;
  for(let cx=Math.floor((o.x-R)/4);cx<=Math.floor((o.x+R)/4);cx++)for(let cz=Math.floor((o.z-R)/4);cz<=Math.floor((o.z+R)/4);cz++){const k=okey(cx,cz);let a=ogrid.get(k);if(!a)ogrid.set(k,a=[]);a.push(o)}return o}
-let seed=0,spawn={x:20,y:30,z:80,yaw:-1.57},town={x:80,z:80,h:24.5,R:30};
+let seed=0,spawn={x:20,y:30,z:80,yaw:-1.57},town={x:192,z:192,h:24.5,R:30},pois=[];// pois = pojmenovaná místa pro mapu
 let tufts=[],tuftCell=new Map();const doors=new Map();
 const placedBlocks=[];
 
 function genWorld(s){
- seed=s;dens.fill(0);gmat.fill(0);blk.fill(0);ROADM.fill(0);RESV.fill(0);objs=[];ogrid=new Map();tufts=[];tuftCell=new Map();doors.clear();
+ seed=s;dens.fill(0);gmat.fill(0);blk.fill(0);ROADM.fill(0);RESV.fill(0);ROADD.fill(99);FIELD.fill(0);pois=[];objs=[];ogrid=new Map();tufts=[];tuftCell=new Map();doors.clear();
  const n1=makeNoise(s),n2=makeNoise(s+11),n3=makeNoise(s+23),n4=makeNoise(s+37),r=rng(s+5);
  for(let z=0;z<=WZ;z++)for(let x=0;x<=WX;x++){
   const e=fbm(n1,x/62,z/62,5),m=fbm(n2,x/150,z/150,2),ri=1-Math.abs(fbm(n3,x/85,z/85,3));
   let h=23+e*10+Math.max(0,m)*17+ri*ri*5-2;const d=Math.min(x,z,WX-x,WZ-z);if(d<20)h+=(20-d)*(20-d)*.09;HT[z*GX+x]=h}
- // město
- const tx=Math.round(80+(r()-.5)*16),tz=Math.round(80+(r()-.5)*16),TR=30;
- let avg=0,cnt=0;for(let z=tz-TR;z<=tz+TR;z+=4)for(let x=tx-TR;x<=tx+TR;x+=4){avg+=HT[z*GX+x];cnt++}
- const th=Math.max(Math.round(avg/cnt),Math.ceil(SEA+3))+.5;town={x:tx,z:tz,h:th,R:TR};
+ // město uprostřed mapy
+ const C=WX/2,tx=Math.round(C+(r()-.5)*24),tz=Math.round(C+(r()-.5)*24),TR=30;
+ const avgH=(cx,cz,R)=>{let a=0,n=0;for(let z=cz-R;z<=cz+R;z+=4)for(let x=cx-R;x<=cx+R;x+=4){a+=HT[clamp(z,0,WZ)*GX+clamp(x,0,WX)];n++}return a/n};
+ const th=Math.max(Math.round(avgH(tx,tz,TR)),Math.ceil(SEA+3))+.5;town={x:tx,z:tz,h:th,R:TR};
  const flat=(cx,cz,hx,hz,h,blend)=>{for(let z=Math.max(0,cz-hz-blend);z<=Math.min(WZ,cz+hz+blend);z++)for(let x=Math.max(0,cx-hx-blend);x<=Math.min(WX,cx+hx+blend);x++){
   const dx=Math.max(0,Math.abs(x-cx)-hx),dz=Math.max(0,Math.abs(z-cz)-hz),dd=Math.hypot(dx,dz),w=1-smooth(0,blend,dd);const i=z*GX+x;HT[i]=lerp(HT[i],h,w);if(dd<1)RESV[i]=1}};
  flat(tx,tz,TR+4,TR+4,th,14);
- for(let z=0;z<=WZ;z++)for(let x=0;x<=WX;x++){const a=Math.abs(z-tz)<=3&&Math.abs(x-tx)<=TR+6,b=Math.abs(x-tx)<=3&&Math.abs(z-tz)<=TR+6;if(a||b)ROADM[z*GX+x]=1}
+ const zones=[{x:tx,z:tz,R:TR+5}];// místa bez stromů (města, vesnice, benzínka, farma)
+ const street=(cx,cz,len,ax)=>{for(let z=Math.max(0,cz-len);z<=Math.min(WZ,cz+len);z++)for(let x=Math.max(0,cx-len);x<=Math.min(WX,cx+len);x++){
+  const a=ax!=='z'&&Math.abs(z-cz)<=3&&Math.abs(x-cx)<=len,b=ax!=='x'&&Math.abs(x-cx)<=3&&Math.abs(z-cz)<=len;if(a||b)ROADM[z*GX+x]=1}};
+ street(tx,tz,TR+6);pois.push({x:tx,z:tz-TR-4,n:'Městečko'});
+ const far=(x,z,d)=>zones.every(q=>Math.hypot(q.x-x,q.z-z)>d+q.R);
+ // vesnice (2–3): pár domů podél jedné ulice
+ const villages=[];
+ for(let t=0;t<600&&villages.length<3;t++){const x=48+(r()*(WX-96))|0,z=48+(r()*(WZ-96))|0;if(!far(x,z,70))continue;
+  const h=avgH(x,z,16);if(h<SEA+2.5||h>WH-18)continue;const v={x,z,h:Math.max(Math.round(h),Math.ceil(SEA+3))+.5,R:16,ax:r()<.5?'x':'z'};flat(x,z,v.R+3,v.R+3,v.h,12);
+  villages.push(v);zones.push({x,z,R:v.R+4});street(x,z,v.R+5,v.ax);pois.push({x,z:z-v.R-4,n:'Vesnice'})}
+ // silnice: plynulý oblouk mezi dvěma místy, výška se vyhladí podél trasy a terén se k ní dorovná (zářez/násep)
+ const roads=[];
+ function road(ax,az,ah,bx,bz,bh){const L=Math.hypot(bx-ax,bz-az),nx=-(bz-az)/L,nz=(bx-ax)/L,o=(r()-.5)*.35*L,mx=(ax+bx)/2+nx*o,mz=(az+bz)/2+nz*o,n=Math.ceil(L),pts=[];
+  for(let i=0;i<=n;i++){const t=i/n,u=1-t,x=u*u*ax+2*u*t*mx+t*t*bx,z=u*u*az+2*u*t*mz+t*t*bz;pts.push({x,z,h:hAt(x,z)})}
+  for(let pass=0;pass<3;pass++){const hs=pts.map(p=>p.h);for(let i=0;i<pts.length;i++){let a=0,c=0;for(let j=Math.max(0,i-12);j<=Math.min(pts.length-1,i+12);j++){a+=hs[j];c++}pts[i].h=a/c}}
+  pts.forEach((p,i)=>{const e=Math.min(1,i/18),f=Math.min(1,(pts.length-1-i)/18);p.h=Math.max(SEA+1.6,lerp(ah,lerp(bh,p.h,f),e))});
+  const BH=new Float32Array(GX*GZ).fill(NaN),BD=new Float32Array(GX*GZ).fill(99);
+  for(const p of pts)for(let z=Math.max(0,Math.floor(p.z-9));z<=Math.min(WZ,Math.ceil(p.z+9));z++)for(let x=Math.max(0,Math.floor(p.x-9));x<=Math.min(WX,Math.ceil(p.x+9));x++){
+   const i=z*GX+x,d=Math.hypot(x-p.x,z-p.z);if(d<BD[i]){BD[i]=d;BH[i]=p.h}}
+  for(let i=0;i<BD.length;i++){const d=BD[i];if(d>9)continue;if(d<ROADD[i])ROADD[i]=d;if(d<=2.6)ROADM[i]=1;if(!RESV[i])HT[i]=lerp(HT[i],BH[i],1-smooth(3,9,d))}
+  roads.push(pts);return pts}
+ for(const v of villages)road(v.x,v.z,v.h,tx,tz,th);
+ const nearRoad=(x,z,d)=>ROADD[clamp(Math.round(z),0,WZ)*GX+clamp(Math.round(x),0,WX)]<d;
+ // benzínka u silnice (v půlce cesty do jedné z vesnic): obchod a stříška na sloupech
+ let gas=null;
+ if(roads.length){const pts=roads[r()*roads.length|0],i=Math.floor(pts.length*(.35+r()*.3)),p=pts[i],q=pts[Math.min(pts.length-1,i+3)],dx=q.x-p.x,dz=q.z-p.z,l=Math.hypot(dx,dz)||1,sd=r()<.5?-1:1;
+  const ax=Math.abs(dx)>Math.abs(dz)?'x':'z',gx=Math.round(p.x+(ax==='x'?0:sd*12)),gz=Math.round(p.z+(ax==='x'?sd*12:0));
+  if(far(gx,gz,6)){const gh=Math.round(p.h)+.5;gas={x:gx,z:gz,h:gh,ax,sd};flat(gx,gz,9,9,gh,8);zones.push({x:gx,z:gz,R:11});pois.push({x:gx,z:gz-12,n:'Benzínka'})}}
+ // farma: statek a stodola u pole, v rovinatém místě, spojená cestou s nejbližší osadou
+ let farm=null;
+ for(let t=0;t<600&&!farm;t++){const x=50+(r()*(WX-100))|0,z=50+(r()*(WZ-100))|0;if(!far(x,z,45)||nearRoad(x,z,25))continue;const h=avgH(x,z,18);if(h<SEA+2.5||h>WH-18)continue;
+  let mn=99,mx=-99;for(let zz=z-18;zz<=z+18;zz+=6)for(let xx=x-18;xx<=x+18;xx+=6){const v=HT[zz*GX+xx];mn=Math.min(mn,v);mx=Math.max(mx,v)}if(mx-mn>7)continue;
+  farm={x,z,h:Math.max(Math.round(h),Math.ceil(SEA+3))+.5};flat(x,z,18,14,farm.h,12);zones.push({x,z,R:22});pois.push({x,z:z-20,n:'Farma'})}
+ if(farm){const S=[{x:tx,z:tz,h:th},...villages].sort((a,b)=>Math.hypot(a.x-farm.x,a.z-farm.z)-Math.hypot(b.x-farm.x,b.z-farm.z))[0];road(farm.x-9,farm.z+8,farm.h,S.x,S.z,S.h);
+  for(let z=farm.z-3;z<=farm.z+11;z++)for(let x=farm.x+2;x<=farm.x+16;x++)if(x%2===0)FIELD[z*GX+x]=1}// řádky pole
  // chatky v lese
  const cabins=[];
- for(let t=0;t<200&&cabins.length<4;t++){const x=20+(r()*(WX-40))|0,z=20+(r()*(WZ-40))|0;if(Math.hypot(x-tx,z-tz)<TR+26)continue;if(cabins.some(c=>Math.hypot(c[0]-x,c[1]-z)<30))continue;
-  const h=HT[z*GX+x];if(h<SEA+2.5||h>WH-14)continue;const ch=Math.round(h)+.5;flat(x,z,4,4,ch,7);cabins.push([x,z,ch])}
+ for(let t=0;t<800&&cabins.length<10;t++){const x=20+(r()*(WX-40))|0,z=20+(r()*(WZ-40))|0;if(!far(x,z,22)||nearRoad(x,z,14))continue;if(cabins.some(c=>Math.hypot(c[0]-x,c[1]-z)<40))continue;
+  const h=HT[z*GX+x];if(h<SEA+2.5||h>WH-14)continue;const ch=Math.round(h)+.5;flat(x,z,4,4,ch,7);cabins.push([x,z,ch]);zones.push({x,z,R:5})}
  // hustota a materiály
  for(let z=0;z<=WZ;z++)for(let x=0;x<=WX;x++){const i=z*GX+x,h=HT[i],rd=ROADM[i],rk=3+fbm(n4,x/20,z/20,2)*3;
   for(let y=0;y<WH;y++){const g=(y*GZ+z)*GX+x,dep=h-y;dens[g]=clamp(dep,-1,1);
-   gmat[g]=y<=1?M_ROCK:dep>rk?M_ROCK:h<SEA+1.1?M_SAND:rd&&dep<1.6?M_ROAD:dep<1.3?M_GRASS:M_DIRT}}
+   gmat[g]=y<=1?M_ROCK:dep>rk?M_ROCK:h<SEA+1.1?M_SAND:rd&&dep<1.6?M_ROAD:FIELD[i]&&dep<1.3?M_DIRT:dep<1.3?M_GRASS:M_DIRT}}
  // domy
  const h0=th-.5;
  const setB=(x,y,z,t)=>{if(x<0||z<0||x>=WX||z>=WZ||y<1||y>=WH)return;blk[bi(x,y,z)]=t};
- function house(x0,z0,w,d,door,kind){let dc=null;
-  const wall=kind==='brick'?BRICK:kind==='store'?CONCRETE:kind==='cabin'?PLANKS:PLASTER,base=kind==='cabin'?CABH:h0;
+ function house(x0,z0,w,d,door,kind,base=h0){let dc=null;const barn=kind==='barn';
+  const wall=kind==='brick'?BRICK:kind==='store'?CONCRETE:kind==='cabin'||barn?PLANKS:PLASTER;
   for(let z=z0;z<z0+d;z++)for(let x=x0;x<x0+w;x++){setB(x,base,z,FLOOR);for(let y=base-2;y<base;y++)if(D(x,y+1,z)<=0||D(x+1,y+1,z+1)<=0)setB(x,y,z,CONCRETE)}
-  const H=kind==='store'?4:3;
+  const H=kind==='store'||barn?4:3;
   for(let z=z0;z<z0+d;z++)for(let x=x0;x<x0+w;x++){
    const edge=x===x0||z===z0||x===x0+w-1||z===z0+d-1;if(!edge)continue;
    const corner=(x===x0||x===x0+w-1)&&(z===z0||z===z0+d-1);
@@ -178,33 +212,50 @@ function genWorld(s){
    const isDoor=side===door&&!corner&&(along===(len>>1)||(kind==='store'&&along===(len>>1)-1));
    if(isDoor&&kind!=='store')dc=[x,z,side];
    for(let y=1;y<=H;y++){const yy=base+y;if(isDoor&&y<=2)continue;
-    let t=wall;if(!corner&&y===2&&along%3===1&&!isDoor)t=GLASS;if(kind==='store'&&side===door&&!corner&&y<=3&&!isDoor)t=GLASS;
+    let t=wall;if(!corner&&y===2&&along%3===1&&!isDoor&&!barn)t=GLASS;if(kind==='store'&&side===door&&!corner&&y<=3&&!isDoor)t=GLASS;
     if(t===GLASS&&r()<.45)continue;if(t!==GLASS&&!corner&&r()<.05)continue;setB(x,yy,z,t)}}
   for(let z=z0;z<z0+d;z++)for(let x=x0;x<x0+w;x++)if(r()>.07)setB(x,base+H+1,z,ROOF);
   if(w>=8&&kind!=='cabin'){const ix=x0+(w>>1);for(let z=z0+1;z<z0+d-1;z++)for(let y=1;y<=H;y++){if(z===z0+(d>>1)&&y<=2)continue;setB(ix,base+y,z,wall)}}
-  const nc=kind==='store'?4:1+(r()*1.6|0);for(let k=0;k<nc;k++){const x=x0+1+(r()*(w-2)|0),z=z0+1+(r()*(d-2)|0);if(B(x,base+1,z)===0)setB(x,base+1,z,CRATE)}
+  const nc=kind==='store'?(base===GASB?6:4):barn?4:1+(r()*1.6|0);for(let k=0;k<nc;k++){const x=x0+1+(r()*(w-2)|0),z=z0+1+(r()*(d-2)|0);if(B(x,base+1,z)===0)setB(x,base+1,z,CRATE)}
   if(dc&&r()<.7){setB(dc[0],base+1,dc[1],DOOR);setB(dc[0],base+2,dc[1],DOORT);doors.set(bi(dc[0],base+1,dc[1]),{rot:dc[2]<2?0:Math.PI/2,open:r()<.3})}
   const wallCells=[];for(let z=z0+1;z<z0+d-1;z++)for(let x=x0+1;x<x0+w-1;x++){if(!(x===x0+1||x===x0+w-2||z===z0+1||z===z0+d-2))continue;if(dc&&Math.abs(x-dc[0])+Math.abs(z-dc[1])<3)continue;if(B(x,base+1,z)||B(x,base+1,z)===undefined)continue;wallCells.push([x,z])}
-  const furn=kind==='cabin'?[CABINET]:kind==='store'?[CABINET,CABINET,FRIDGE,FRIDGE]:[CABINET,CABINET,r()<.7?FRIDGE:CABINET];
+  const furn=kind==='cabin'||barn?[CABINET]:kind==='store'?[CABINET,CABINET,FRIDGE,FRIDGE]:[CABINET,CABINET,r()<.7?FRIDGE:CABINET];
   for(const f of furn){if(!wallCells.length)break;const j=r()*wallCells.length|0,[x,z]=wallCells.splice(j,1)[0];if(B(x,base+2,z)!==0||B(x,base+1,z)!==0)continue;setB(x,base+1,z,f)}
   if(kind!=='cabin')for(let k=0;k<1+(r()*2|0);k++){const sd=r()*4|0,t=r();const x=sd<2?Math.round(x0+t*(w-1)):sd===2?x0-1:x0+w,z=sd>=2?Math.round(z0+t*(d-1)):sd===0?z0-1:z0+d;if(!B(x,base,z)&&!B(x,base+1,z))setB(x,base,z,TRASH)}
  }
- let CABH=0;
+ let GASB=-1;
+ // městečko: domy po obou stranách dvou ulic
  const lots=[];for(const a of[-22,-10,10,22])for(const sd of[-1,1])lots.push({x:tx+a,z:tz+sd*9,door:sd<0?1:0,ax:'x'});
  for(const a of[-22,22])for(const sd of[-1,1])lots.push({x:tx+sd*9,z:tz+a,door:sd<0?3:2,ax:'z'});
  let storeDone=false;
- for(const L of lots){if(r()<.12)continue;const kind=!storeDone&&r()<.3?'store':r()<.5?'brick':'plaster';if(kind==='store')storeDone=true;
-  let w=kind==='store'?11:7+(r()*2|0)*2,d=kind==='store'?9:6+(r()*2|0);if(L.ax==='z')[w,d]=[d,w];
-  house(Math.round(L.x-w/2),Math.round(L.z-d/2),w,d,L.door,kind)}
- for(const c of cabins){CABH=c[2]-.5;house(c[0]-2,c[1]-2,5,5,r()*4|0,'cabin')}
- // auta
+ const build=(L,kind,base)=>{let w=kind==='store'?11:7+(r()*2|0)*2,d=kind==='store'?9:6+(r()*2|0);if(L.ax==='z')[w,d]=[d,w];house(Math.round(L.x-w/2),Math.round(L.z-d/2),w,d,L.door,kind,base)};
+ for(const L of lots){if(r()<.12)continue;const kind=!storeDone&&r()<.3?'store':r()<.5?'brick':'plaster';if(kind==='store')storeDone=true;build(L,kind)}
+ // vesnice: 3–4 domy podél ulice
+ for(const v of villages)for(const a of[-9,9])for(const sd of[-1,1]){if(r()<.15)continue;const L=v.ax==='x'?{x:v.x+a,z:v.z+sd*9,door:sd<0?1:0,ax:'x'}:{x:v.x+sd*9,z:v.z+a,door:sd<0?3:2,ax:'z'};build(L,r()<.5?'brick':'plaster',v.h-.5)}
+ // benzínka: obchod dál od silnice, před ním stříška na čtyřech sloupech
+ if(gas){const b=gas.h-.5,ox=gas.ax==='x'?0:gas.sd,oz=gas.ax==='x'?gas.sd:0;GASB=b;
+  const door=gas.ax==='x'?(gas.sd>0?0:1):(gas.sd>0?2:3);house(gas.x-5+ox*3,gas.z-4+oz*3,11,9,door,'store',b);
+  const cx=gas.x-ox*6,cz=gas.z-oz*6,hw=gas.ax==='x'?5:3,hd=gas.ax==='x'?3:5;
+  for(const sx of[-1,1])for(const sz of[-1,1])for(let y=1;y<=3;y++)setB(cx+sx*hw,b+y,cz+sz*hd,CONCRETE);
+  for(let z=cz-hd;z<=cz+hd;z++)for(let x=cx-hw;x<=cx+hw;x++){setB(x,b+4,z,ROOF);setB(x,b,z,CONCRETE)}
+  for(const k of[-1,1])setB(cx+(gas.ax==='x'?k*2:0),b+1,cz+(gas.ax==='x'?0:k*2),CABINET);// výdejní stojany (dají se prohledat)
+  addObj({t:'car',x:cx+(gas.ax==='x'?3.5:0),z:cz+(gas.ax==='x'?0:3.5),y:b+.5,hx:gas.ax==='x'?.95:2.1,hz:gas.ax==='x'?2.1:.95,br:2.4,rot:(gas.ax==='x'?Math.PI/2:0)+(r()-.5)*.2,solid:true,col:0x8a3a2a})}
+ // farma: statek, stodola (prkna, bez oken, víc beden) a ohrada kolem pole
+ if(farm){const b=farm.h-.5;house(farm.x-14,farm.z-11,9,7,0,'plaster',b);house(farm.x-3,farm.z-12,11,9,0,'barn',b);
+  for(let x=farm.x+1;x<=farm.x+17;x++)for(const z of[farm.z-4,farm.z+12])if(r()>.12&&x!==farm.x+9)setB(x,b+1,z,PLANKS);
+  for(let z=farm.z-4;z<=farm.z+12;z++)for(const x of[farm.x+1,farm.x+17])if(r()>.12)setB(x,b+1,z,PLANKS)}
+ for(const c of cabins)house(c[0]-2,c[1]-2,5,5,r()*4|0,'cabin',c[2]-.5);
+ // auta: v ulicích městečka a vraky podél silnic
  for(let k=0;k<9;k++){const onX=r()<.6,al=(r()-.5)*2*(TR+4);if(Math.abs(al)<6)continue;const off=(r()<.5?-1:1)*1.6;
   const x=onX?tx+al:tx+off,z=onX?tz+off:tz+al;addObj({t:'car',x,z,y:th,hx:onX?2.1:.95,hz:onX?.95:2.1,br:2.4,rot:(onX?0:Math.PI/2)+(r()-.5)*.25+(r()<.5?Math.PI:0),solid:true,col:[0x6a7a8a,0x8a3a2a,0x3a5a3a,0xb0a890,0x2a2a32][r()*5|0]})}
+ for(const pts of roads)for(let k=0;k<3;k++){const i=20+(r()*(pts.length-40))|0;if(i<20)continue;const p=pts[i],q=pts[i+2],dx=q.x-p.x,dz=q.z-p.z,l=Math.hypot(dx,dz)||1,sd=r()<.5?-1:1;
+  const x=p.x-dz/l*sd*1.5,z=p.z+dx/l*sd*1.5;if(!far(x,z,3))continue;const onX=Math.abs(dx)>Math.abs(dz);
+  addObj({t:'car',x,z,y:hAt(x,z)+.02,hx:onX?2.1:.95,hz:onX?.95:2.1,br:2.4,rot:Math.atan2(-dz,dx)+(r()-.5)*.5+(r()<.5?Math.PI:0),solid:true,col:[0x6a7a8a,0x8a3a2a,0x3a5a3a,0xb0a890,0x2a2a32][r()*5|0]})}
  // příroda
  const steep=(x,z)=>Math.abs(hAt(x+1,z)-hAt(x-1,z))+Math.abs(hAt(x,z+1)-hAt(x,z-1));
  const inTown=(x,z)=>Math.abs(x-tx)<TR+5&&Math.abs(z-tz)<TR+5;
- const nearCabin=(x,z)=>cabins.some(c=>Math.abs(c[0]-x)<5&&Math.abs(c[1]-z)<5);
- for(let t=0;t<5200;t++){const x=4+r()*(WX-8),z=4+r()*(WZ-8),h=hAt(x,z);if(h<SEA+.8||steep(x,z)>1.6||nearCabin(x,z))continue;
+ const inZone=(x,z)=>zones.some(q=>Math.hypot(q.x-x,q.z-z)<q.R);
+ for(let t=0,N=Math.round(5200*WX*WZ/25600);t<N;t++){const x=4+r()*(WX-8),z=4+r()*(WZ-8),h=hAt(x,z);if(h<SEA+.8||steep(x,z)>1.6||nearRoad(x,z,4.5)||(!inTown(x,z)&&inZone(x,z)))continue;
   const forest=fbm(n2,x/40+9,z/40+3,3);const q=r();
   if(inTown(x,z)){if(q<.006&&!ROADM[Math.round(z)*GX+Math.round(x)]&&!B(Math.floor(x),Math.floor(th)+1,Math.floor(z)))addObj({t:'oak',x,z,y:h-.15,r:.34,h:6,s:.8+r()*.4,solid:true});continue}
   if(q<.08+Math.max(0,forest)*.5){const pine=h>27||fbm(n3,x/30,z/30,2)>.05;const sc=.75+r()*.55;
@@ -214,7 +265,7 @@ function genWorld(s){
   else if(q<.186)addObj({t:'iron',x,z,y:h-.3,r:.6+r()*.5,solid:true})}
  // tráva (dekorace, dá vlákno)
  for(let z=1;z<WZ-1;z++)for(let x=1;x<WX-1;x++){if(r()>.42)continue;const px=x+r(),pz=z+r(),h=hAt(px,pz);if(h<SEA+1.2||steep(px,pz)>1.1)continue;
-  const i=Math.round(pz)*GX+Math.round(px);if(ROADM[i])continue;if(inTown(px,pz)&&r()<.6)continue;if(B(x,Math.floor(h),z)||B(x,Math.floor(h)+1,z))continue;
+  const i=Math.round(pz)*GX+Math.round(px);if(ROADM[i]||FIELD[i])continue;if(inZone(px,pz)&&r()<.6)continue;if(B(x,Math.floor(h),z)||B(x,Math.floor(h)+1,z))continue;
   const key=z*WX+x;if(tuftCell.has(key))continue;tuftCell.set(key,tufts.length);tufts.push({x:px,y:h-.05,z:pz,s:.6+r()*.7,rot:r()*3.14,alive:true})}
  // start
  spawn={x:tx-TR-2,y:th+.1,z:tz+.5,yaw:-Math.PI/2};

@@ -159,7 +159,17 @@ function cards(n,center,place,size,seed){const r=rng(seed),list=[];
  for(let k=0;k<n;k++){const g=new THREE.PlaneGeometry(size,size);const p=place(r,k);g.rotateX(p.rx||0);g.rotateY(p.ry||0);g.rotateZ(p.rz||0);g.translate(p.x,p.y,p.z);
   const pa=g.attributes.position,na=g.attributes.normal;for(let i=0;i<pa.count;i++){const v=new THREE.Vector3(pa.getX(i)-center[0],(pa.getY(i)-center[1])*1.4,pa.getZ(i)-center[2]).normalize();na.setXYZ(i,v.x,Math.max(v.y,-.2)+.35,v.z)}list.push(g)}
  return mergeGeos(list)}
-let OBJM={};
+let OBJM={},REG=[],REG_FAR=140;const RS=64;// REG_FAR: vzdálenost (m) k okraji oblasti, dál už je vše v mlze
+// viditelnost oblastí přírody: blízké vždy (kvůli stínům za zády), vzdálené jen ve výhledu; tráva jen do ~75 m
+const regFr=new THREE.Frustum(),regM=new THREE.Matrix4(),regS=new THREE.Sphere();
+function updRegions(){camera.updateMatrixWorld();regM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);regFr.setFromProjectionMatrix(regM);
+ const cx=camera.position.x,cz=camera.position.z;for(const R of REG){const d=Math.hypot(Math.max(0,Math.abs(cx-R.x)-RS/2),Math.max(0,Math.abs(cz-R.z)-RS/2));
+  const inV=d<36||(regS.set(regS.center.set(R.x,camera.position.y-8,R.z),RS*.72+14),regFr.intersectsSphere(regS));
+  const sh=d<44;for(const m of R.far){m.visible=d<REG_FAR&&inV;m.castShadow=sh;const L=m.userData.lod;if(L)m.geometry=d<28?L[0]:L[1]}for(const m of R.near)m.visible=d<70&&inV}
+ // kusy terénu za mlhou se nekreslí
+ for(let i=0;i<tChunks.length;i++){const m=tChunks[i];if(!m)continue;const x=((i/WC)|0)*CS+CS/2,z=(i%WC)*CS+CS/2;m.visible=Math.hypot(Math.max(0,Math.abs(cx-x)-CS/2),Math.max(0,Math.abs(cz-z)-CS/2))<REG_FAR+110}}
+// skryje trs trávy (posekaný, prokopaný, z uložené hry)
+function hideTuft(i){const t=tufts[i];t.alive=false;removedTufts.add(i);tmpM.makeScale(0,0,0);const m=OBJM[t.keys[0]];m.setMatrixAt(t.inst,tmpM);m.instanceMatrix.needsUpdate=true}
 const foliageMat=(c)=>{const t=mkTex(c,1);t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;const m=new THREE.MeshLambertMaterial({map:t,alphaTest:.45,side:THREE.DoubleSide});m.userData.depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:t,alphaTest:.45});return m};
 let windU={value:0};
 function addWind(m,amt){m.customProgramCacheKey=()=>'wind'+amt;m.onBeforeCompile=sh=>{sh.uniforms.uTime=windU;sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -171,7 +181,7 @@ function rockModel(){const it=[{s:SDF.ell(0,.05,0,1,.72,.9),k:0},{s:SDF.ell(.35,
  const cut=(nx,ny,nz,d)=>{const l=Math.hypot(nx,ny,nz);nx/=l;ny/=l;nz/=l;it.push({s:{b:[-9,-9,-9,9,9,9],f:(x,y,z)=>x*nx+y*ny+z*nz-d},int:1,k:.05})};
  cut(.3,1,.2,.62);cut(-.9,.35,.3,.78);cut(.6,.2,-.9,.72);cut(.2,-1,0,.28);cut(1,-.1,.4,.9);
  return SDF.model(it,{disp:(x,y,z)=>vnoise3(x*2.2,y*2.2,z*2.2)*.09+vnoise3(x*6,y*6,z*6)*.03+vnoise3(x*17,y*17,z*17)*.01,dispMax:.16})}
-SDFQ.fn(rockModel);SDFQ.add('rock',{fn:'rockModel',args:[],cell:.045,opt:{lip:1.6,ao:.12},cost:2});
+SDFQ.fn(rockModel);SDFQ.add('rock',{fn:'rockModel',args:[],cell:.045,opt:{lip:1.6,ao:.12},cost:2});SDFQ.add('rock-lo',{fn:'rockModel',args:[],cell:.13,opt:{lip:1.6,ao:.12},cost:1});// hrubší balvan pro vzdálené oblasti
 const rockMats={};
 function rockMat(name){if(rockMats[name])return rockMats[name];const t=mkTex(TEXC[name],1);
  return rockMats[name]=triplanarMat(new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92}),[{map:t,scale:.45,rough:1}],{key:'rock'})}
@@ -193,18 +203,22 @@ function buildObjGeos(){
  const mk=(geo,mat,n,cast=true)=>{const m=new THREE.InstancedMesh(geo,mat,Math.max(1,n));m.frustumCulled=false;m.castShadow=cast;m.receiveShadow=true;if(mat.userData.depth)m.customDepthMaterial=mat.userData.depth;scene.add(m);return m};
  const pines=objs.filter(o=>o.t==='pine'),oaks=objs.filter(o=>o.t==='oak'),bushes=objs.filter(o=>o.t==='bush'),rocks=objs.filter(o=>o.t==='rock'),irons=objs.filter(o=>o.t==='iron');
  for(const k in OBJM){const m=OBJM[k];if(m.isGroup){scene.remove(m);if(m.userData.paint)m.userData.paint.dispose()}else{scene.remove(m);m.dispose()}}
- OBJM={pT:mk(trunkP,barkM,pines.length),pC:mk(pineCrown,addWind(foliageMat(TEXC.pine),.012),pines.length),oT:mk(trunkO,barkM,oaks.length),oC:mk(oakCrown,addWind(foliageMat(TEXC.leaf),.015),oaks.length),
-  bu:mk(bushG,addWind(foliageMat(TEXC.bush),.04),bushes.length),ro:mk(rockG,rockMat('rock'),rocks.length),ir:mk(rockG,rockMat('ore'),irons.length),
-  tu:mk(tuftG,addWind(foliageMat(TEXC.tuft),.18),tufts.length,false)};
- const col=new THREE.Color();
- const place=(list,keys,fn)=>list.forEach((o,i)=>{o.inst=i;o.keys=keys;fn(o,i)});
+ // příroda je rozdělená do oblastí RS×RS m (každá oblast a druh = jeden InstancedMesh); updRegions() kreslí jen oblasti u hráče a ve výhledu
+ OBJM={};const RN=Math.ceil(WX/RS);REG=[];for(let i=0;i<RN*RN;i++)REG.push({x:(i%RN+.5)*RS,z:((i/RN)|0)*RS+RS/2,far:[],near:[]});
+ const ri=o=>clamp(Math.floor(o.z/RS),0,RN-1)*RN+clamp(Math.floor(o.x/RS),0,RN-1);
+ const build=(list,keys,geos,mats,cast,near)=>{const Bk=new Map();for(const o of list){const r=ri(o);if(!Bk.has(r))Bk.set(r,[]);Bk.get(r).push(o)}
+  for(const[r,L]of Bk){const ks=keys.map(k=>k+'_'+r);ks.forEach((k,j)=>{const m=mk(geos[j],mats[j],L.length,cast);OBJM[k]=m;REG[r][near?'near':'far'].push(m)});L.forEach((o,i)=>{o.inst=i;o.keys=ks})}};
+ const pineM=addWind(foliageMat(TEXC.pine),.012),oakM=addWind(foliageMat(TEXC.leaf),.015),bushM=addWind(foliageMat(TEXC.bush),.04),tuftM=addWind(foliageMat(TEXC.tuft),.18);
+ build(pines,['pT','pC'],[trunkP,pineCrown],[barkM,pineM],true);build(oaks,['oT','oC'],[trunkO,oakCrown],[barkM,oakM],true);build(bushes,['bu'],[bushG],[bushM],true);
+ build(rocks,['ro'],[rockG],[rockMat('rock')],true);build(irons,['ir'],[rockG],[rockMat('ore')],true);build(tufts,['tu'],[tuftG],[tuftM],false,true);
+ if(SDFQ.get('rock-lo'))for(const k in OBJM)if(/^(ro|ir)_/.test(k))OBJM[k].userData.lod=[rockG,SDFQ.get('rock-lo')];
+ const col=new THREE.Color(),M=(o,j=0)=>OBJM[o.keys[j]];
  const setM=(m,i,o,sx,sy,sz,ry)=>{tmpQ.setFromEuler(tmpE.set(0,ry,0));tmpM.compose(tmpP.set(o.x,o.y,o.z),tmpQ,tmpS.set(sx,sy,sz));m.setMatrixAt(i,tmpM)};
- place(pines,['pT','pC'],(o,i)=>{const ry=(o.x*7.1)%6.28;setM(OBJM.pT,i,o,o.s,o.s,o.s,ry);setM(OBJM.pC,i,o,o.s,o.s,o.s,ry);OBJM.pC.setColorAt(i,col.setHSL(.3+((o.z*3.3)%1)*.05,.35,.42+((o.x*1.7)%1)*.12))});
- place(oaks,['oT','oC'],(o,i)=>{const ry=(o.x*7.1)%6.28;setM(OBJM.oT,i,o,o.s,o.s,o.s,ry);setM(OBJM.oC,i,o,o.s,o.s,o.s,ry);OBJM.oC.setColorAt(i,col.setHSL(.2+((o.z*3.3)%1)*.08,.45,.45+((o.x*1.7)%1)*.12))});
- place(bushes,['bu'],(o,i)=>setM(OBJM.bu,i,o,o.s,o.s,o.s,o.x));
- place(rocks,['ro'],(o,i)=>{tmpQ.setFromEuler(tmpE.set(o.x%1,o.z,o.x%2));tmpM.compose(tmpP.set(o.x,o.y,o.z),tmpQ,tmpS.set(o.r,o.r*.75,o.r*1.1));OBJM.ro.setMatrixAt(i,tmpM)});
- place(irons,['ir'],(o,i)=>{tmpQ.setFromEuler(tmpE.set(o.x%1,o.z,o.x%2));tmpM.compose(tmpP.set(o.x,o.y,o.z),tmpQ,tmpS.set(o.r,o.r*.75,o.r*1.1));OBJM.ir.setMatrixAt(i,tmpM)});
- tufts.forEach((t,i)=>{tmpQ.setFromEuler(tmpE.set(0,t.rot,0));tmpM.compose(tmpP.set(t.x,t.y,t.z),tmpQ,tmpS.set(t.s,t.s*(.8+((t.x*3.1)%1)*.5),t.s));OBJM.tu.setMatrixAt(i,tmpM);OBJM.tu.setColorAt(i,col.setHSL(.2+((t.z*2.3)%1)*.07,.4,.5+((t.x*1.3)%1)*.2))});
+ for(const o of pines){const ry=(o.x*7.1)%6.28;setM(M(o),o.inst,o,o.s,o.s,o.s,ry);setM(M(o,1),o.inst,o,o.s,o.s,o.s,ry);M(o,1).setColorAt(o.inst,col.setHSL(.3+((o.z*3.3)%1)*.05,.35,.42+((o.x*1.7)%1)*.12))}
+ for(const o of oaks){const ry=(o.x*7.1)%6.28;setM(M(o),o.inst,o,o.s,o.s,o.s,ry);setM(M(o,1),o.inst,o,o.s,o.s,o.s,ry);M(o,1).setColorAt(o.inst,col.setHSL(.2+((o.z*3.3)%1)*.08,.45,.45+((o.x*1.7)%1)*.12))}
+ for(const o of bushes)setM(M(o),o.inst,o,o.s,o.s,o.s,o.x);
+ for(const o of[...rocks,...irons]){tmpQ.setFromEuler(tmpE.set(o.x%1,o.z,o.x%2));tmpM.compose(tmpP.set(o.x,o.y,o.z),tmpQ,tmpS.set(o.r,o.r*.75,o.r*1.1));M(o).setMatrixAt(o.inst,tmpM)}
+ for(const t of tufts){tmpQ.setFromEuler(tmpE.set(0,t.rot,0));tmpM.compose(tmpP.set(t.x,t.y,t.z),tmpQ,tmpS.set(t.s,t.s*(.8+((t.x*3.1)%1)*.5),t.s));M(t).setMatrixAt(t.inst,tmpM);M(t).setColorAt(t.inst,col.setHSL(.2+((t.z*2.3)%1)*.07,.4,.5+((t.x*1.3)%1)*.2))}
  for(const k in OBJM){if(OBJM[k].instanceColor)OBJM[k].instanceColor.needsUpdate=true}
  // auta – vraky sedanů (vlastní .glb model, jinak procedurální): profil karoserie s podběhy, okna (část rozbitých), nárazníky, světla; některým chybí kolo
  if(GLB.car)for(const o of objs.filter(o=>o.t==='car')){const r=rng(o.id*7919+13);
@@ -263,7 +277,7 @@ function carGeos(){if(CARG)return CARG;
   plastic:L(0x1d1e20),rubber:L(0x141414),plateM:L(0x8a8a80),metal:new THREE.MeshStandardMaterial({color:lin(0x6a6c6e),roughness:.55,metalness:.7}),lampM:L(0xb8b8a8),tail:L(0x5a1410)};
  return CARG}
 function hideObj(o){o.alive=false;removedObjs.add(o.id);if(o.mesh){scene.remove(o.mesh);return}tmpM.makeScale(0,0,0);for(const k of o.keys){OBJM[k].setMatrixAt(o.inst,tmpM);OBJM[k].instanceMatrix.needsUpdate=true}}
-function killTuft(x,z,y){const i=tuftCell.get(z*WX+x);if(i===undefined)return;const t=tufts[i];if(!t.alive||(y!==undefined&&Math.abs(y-t.y)>2.5))return;t.alive=false;removedTufts.add(i);tmpM.makeScale(0,0,0);OBJM.tu.setMatrixAt(i,tmpM);OBJM.tu.instanceMatrix.needsUpdate=true}
+function killTuft(x,z,y){const i=tuftCell.get(z*WX+x);if(i===undefined)return;const t=tufts[i];if(!t.alive||(y!==undefined&&Math.abs(y-t.y)>2.5))return;hideTuft(i)}
 
 /* geometrie bodců a ohniště */
 let fireGeo;

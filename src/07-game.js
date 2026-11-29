@@ -140,7 +140,7 @@ function finishMine(h,ti){
   if(o.t==='pine')give(100,6+(r()*5|0));else if(o.t==='oak')give(100,5+(r()*4|0));else if(o.t==='bush'){give(105,2+(r()*3|0));give(102,1+(r()*2|0))}
   else if(o.t==='rock')give(101,6+(r()*5|0));else if(o.t==='iron'){give(104,3+(r()*3|0));give(101,2)}else if(o.t==='car'){give(104,4+(r()*4|0));if(r()<.4)give(113,1)}
   burstAt(o.x,o.y+1,o.z,[110,90,70],18);return}
- if(h.k==='tuft'){const t=tufts[h.i];t.alive=false;removedTufts.add(h.i);tmpM.makeScale(0,0,0);OBJM.tu.setMatrixAt(h.i,tmpM);OBJM.tu.instanceMatrix.needsUpdate=true;if(r()<.75)give(102,1);sfx('dig',.5);return}
+ if(h.k==='tuft'){hideTuft(h.i);if(r()<.75)give(102,1);sfx('dig',.5);return}
  if(h.k==='ter'&&ti.tp){const m=digTerrain(...ti.tp);if(m){sfx('dig');burstAt(ti.tp[0],ti.tp[1],ti.tp[2],[100,80,60],10);for(const[id,n]of TMAT[m].drop)give(id,n)}}
 }
 function useItem(){
@@ -296,7 +296,7 @@ function resume(){$('#pause').hidden=true;startPlay()}
 function toMenu(){if(!run.over)save();state='menu';$('#dead').hidden=true;for(const z of zombies)z.remove();zombies.length=0;for(const a of arrows)scene.remove(a.m);arrows.length=0;$('#pause').hidden=$('#hud').hidden=true;$('#bloodv').style.opacity=0;showMenu()}
 function showMenu(){$('#menu').hidden=false;$('#oName').value=getName();loadTop();const sv=readSave();$('#bCont').hidden=!sv;$('#bNew').classList.toggle('main',!sv);$('#bNew').textContent=sv?'Nová hra (přepíše uložení)':'Nová hra'}
 let worldUsed=false,fresh=true;
-const SAVE_KEY='pustina-save-v4';let bed=null,exploreT=0,animT=2;const looted=new Set();const bkey=k=>[k%WX,(k/(WX*WZ))|0,((k/WX)|0)%WZ];
+const SAVE_KEY='pustina-save-v5';let bed=null,exploreT=0,animT=2;const looted=new Set();const bkey=k=>[k%WX,(k/(WX*WZ))|0,((k/WX)|0)%WZ];
 function readSave(){try{const s=localStorage.getItem(SAVE_KEY);return s?JSON.parse(s):null}catch(e){return null}}
 function save(){if(!worldUsed)return false;try{const dm=[],bm=[];for(const[i,v]of densMods)dm.push(i,v[0],v[1]);for(const[i,t]of blkMods)bm.push(i,t);
  localStorage.setItem(SAVE_KEY,JSON.stringify({seed,dm,bm,ro:[...removedObjs],rt:[...removedTufts],p:[P.pos.x,P.pos.y,P.pos.z,P.yaw,P.pitch,P.hp,P.st,P.food,P.water],inv:inv.map(s=>s?[s.id,s.n]:0),time,day,dayLen,testMode,kills,gm:gunMag,dr:[...doors].map(([k,d])=>[k,d.rot,d.open?1:0]),lo:[...looted],bed,xp:[xp,lvl,pts,perks],ex:[...explored].map((v,i)=>v?i:-1).filter(i=>i>=0),run}));return true}catch(e){return false}}
@@ -306,7 +306,7 @@ function buildWorld(s,sv){
  if(sv){for(let i=0;i<sv.dm.length;i+=3){dens[sv.dm[i]]=sv.dm[i+1];gmat[sv.dm[i]]=sv.dm[i+2];densMods.set(sv.dm[i],[sv.dm[i+1],sv.dm[i+2]])}for(let i=0;i<sv.bm.length;i+=2){blk[sv.bm[i]]=sv.bm[i+1];blkMods.set(sv.bm[i],sv.bm[i+1])}}
  fires.clear();for(let i=0;i<blk.length;i++)if(blk[i]===FIRE)fires.add(i);navReset();
  buildAllTerrain();indexBlocks();buildObjGeos();
- if(sv){for(const id of sv.ro)if(objs[id])hideObj(objs[id]);for(const i of sv.rt)if(tufts[i]){tufts[i].alive=false;removedTufts.add(i);tmpM.makeScale(0,0,0);OBJM.tu.setMatrixAt(i,tmpM)}OBJM.tu.instanceMatrix.needsUpdate=true}
+ if(sv){for(const id of sv.ro)if(objs[id])hideObj(objs[id]);for(const i of sv.rt)if(tufts[i])hideTuft(i)}
 }
 function newGame(){
  testMode=$('#oTest').checked;dayLen=testMode?300:RANKED_DAY;run={id:null,ranked:!testMode,nights:0,heads:0,moons:0,over:false,play:0};beatT=30;
@@ -387,19 +387,19 @@ function frame(now){
   menuA+=dt*.03;time=.73;const cx=town.x,cz=town.z;camera.position.set(cx+Math.cos(menuA)*44,town.h+18,cz+Math.sin(menuA)*44);camera.lookAt(cx,town.h+2,cz);vm.visible=false;
  }else vm.visible=false;
  hurtFx=Math.max(0,hurtFx-dt*1.8);postU.uHurt.value=hurtFx;postU.uT.value=tt;postU.uLow.value=state==='play'?clamp((35-P.hp)/35,0,1)*(.6+.4*Math.sin(tt*5)):0;postU.uBlood.value=state==='play'&&bloodNow()?1:0;
- updParts(dt);updFlames(tt);updSky();renderFrame();
+ updParts(dt);updFlames(tt);updSky();updRegions();renderFrame();
 }
 
 /* ================= start ================= */
 setTimeout(async()=>{
  try{const models=SDFQ.start();await Promise.all([loadCustom(),loadModels()]);initGfx();
-  const sv=readSave();if(sv&&sv.seed!==undefined&&sv.dm){buildWorld(sv.seed,sv);fresh=false}else buildWorld((Math.random()*1e9)|0,null);
-  $('#loading').textContent='Připravuji modely…';await models;console.log('modely (SDF):',Math.round(SDFQ.ms),'ms');for(const k of['ro','ir'])if(OBJM[k])OBJM[k].geometry=SDFQ.get('rock');vmInit();
+  const sv=readSave(),tw=performance.now();if(sv&&sv.seed!==undefined&&sv.dm){buildWorld(sv.seed,sv);fresh=false}else buildWorld((Math.random()*1e9)|0,null);console.log('svět:',Math.round(performance.now()-tw),'ms');
+  $('#loading').textContent='Připravuji modely…';await models;console.log('modely (SDF):',Math.round(SDFQ.ms),'ms');for(const k in OBJM)if(/^(ro|ir)_/.test(k)){OBJM[k].geometry=SDFQ.get('rock');OBJM[k].userData.lod=[SDFQ.get('rock'),SDFQ.get('rock-lo')]}vmInit();
   $('#loading').hidden=true;state='menu';showMenu();
   if(matchMedia('(pointer:coarse)').matches)$('#mnote').textContent='Vypadá to na dotykové zařízení – hra potřebuje klávesnici a myš.';
   requestAnimationFrame(frame);
   if(location.hash==='#dev')window.dev={setTime:v=>{time=v},spawn:(k,d)=>{for(let i=0;i<30;i++)if(spawnZombie(k||'walker',d||5,(d||5)+2))return true;return false},P,zombies,get state(){return state},sel:i=>{sel=i;invDirty=true},bodyHit,solidAt,groundAt,move,renderer,scene,camera,pick,update,interact,toggleMap,addItem,doors,BSET,animals,spawnAnimal,setFlash:v=>{flashOn=v},looted,blockDmg,setBlock,targetInfo,cellFloor,setWeather,weather,bloodDecal,
-   B,BLK,objs,get town(){return town},nav,navBuild,navDir,updZombies,
+   B,BLK,get objs(){return objs},get town(){return town},get pois(){return pois},explored,buildMapBase,WX,nav,navBuild,navDir,updZombies,
    spawnAt:(k,x,z)=>{const y=topSurface(x,z);if(y<0)return null;const zz=new Zombie(x,y+.02,z,k||'walker');zombies.push(zz);return zz},
    lookAt:(x,z,y)=>{P.yaw=Math.atan2(-(x-P.pos.x),-(z-P.pos.z));P.pitch=y===undefined?-.05:Math.atan2(y-P.pos.y-1.62,Math.hypot(x-P.pos.x,z-P.pos.z))},
    setSlot:(i,id,n=1)=>{inv[i]=id?{id,n}:null;invDirty=true;heldId=-1},

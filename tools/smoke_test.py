@@ -25,7 +25,7 @@ NAV_SETUP = """(()=>{const P=dev.P,t=dev.town;dev.spawnOff=true;P.pos.set(t.x+.5
  dev.setTime(.45);window._z=dev.spawnAt('walker',px-14+.5,pz+.5);dev.navBuild();
  return {ok:!!window._z,ms:+dev.nav.ms.toFixed(1)}})()"""
 NAV_STEP = """(()=>{dev.tick(5);const {px,pz,R}=_w;
- const hits=[...dev.blockDmg.keys()].map(k=>[k%160-px,((k/160)|0)%160-pz]);let wood=0,stone=0;
+ const W=dev.WX,hits=[...dev.blockDmg.keys()].map(k=>[k%W-px,((k/W)|0)%W-pz]);let wood=0,stone=0;
  for(let x=px-R;x<=px+R;x++)for(let z=pz-R;z<=pz+R;z++){if(Math.max(Math.abs(x-px),Math.abs(z-pz))!==R)continue;
   let n=0;for(let y=0;y<64;y++)if(dev.B(x,y,z))n++;if(n<3){if(x===px+R)wood++;else stone++}}
  return {zx:+(_z.pos.x-px).toFixed(1),zz:+(_z.pos.z-pz).toFixed(1),wood,stone,stoneHits:hits.filter(h=>h[0]!==R).length,php:Math.round(dev.P.hp),ms:+dev.nav.ms.toFixed(1)}})()"""

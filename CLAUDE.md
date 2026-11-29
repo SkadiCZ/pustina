@@ -34,7 +34,11 @@
 | `04-entities.js` | fyzika postav (`move`, `groundAt`, `solidAt`), zombíci (model z kloubů, AI, kousání bloků, navigace `nav*` – Dijkstra kolem hráče, cena = čas chůze + prokousání bloků), šípy, částice, ruka a nástroje ve výhledu |
 | `05-animals-xp-map.js` | jeleni a králíci, XP/úrovně/dovednosti (`perks`), mapa s odhalováním, okolní zvuky a kroky |
 | `06-fx-weather-assets.js` | PBR materiály s normálovými mapami (`std()`), post-processing (barvy, vinětace, zrnění), počasí, krev, vlastní textury a zvuky (IndexedDB + složka `assets/`) |
-| `07-game.js` | syntetické zvuky `sfx()`, inventář a výroba, interakce (E), kladivo, čas a obloha, HUD, ovládání, ukládání (`localStorage`, klíč `pustina-save-v4`), hlavní smyčka |
+| `07-game.js` | syntetické zvuky `sfx()`, inventář a výroba, interakce (E), kladivo, čas a obloha, HUD, ovládání, ukládání (`localStorage`, klíč `pustina-save-v5`), hlavní smyčka |
+
+Svět: 384 × 384 m (`WC`=24 kusů po 16 m). Městečko uprostřed, 2–3 vesnice spojené silnicemi (`road()` – oblouk, vyhlazená výška, zářezy/náspy),
+benzínka u silnice, farma s polem, 10 chatek; jména míst pro mapu v `pois`. Příroda je v oblastech 64×64 m (`REG`, `updRegions()` v `03`):
+vzdálené oblasti za mlhou (`REG_FAR`) a mimo výhled se nekreslí, stíny vrhají jen oblasti u hráče, vzdálené balvany mají hrubší síť (`rock-lo`).
 
 Při změně generátoru světa nebo formátu uložení zvyš klíč uložení (`SAVE_KEY`), jinak se staré hry rozbijí.
 
