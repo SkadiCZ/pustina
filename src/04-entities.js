@@ -128,7 +128,7 @@ class Zombie{
   if(!ZG)zgeo();
   this.pos=new THREE.Vector3(x,y,z);this.vel=new THREE.Vector3();this.w=.3;this.h=1.8;this.onGround=false;this.landV=0;this.kind=kind;
   const fat=kind==='fat',feral=kind==='feral';this.maxHp=(30+day*5)*(fat?2:feral?1.3:1);this.hp=this.maxHp;this.spd=(fat?.75:1)*(.9+Math.random()*.25)*(feral?1.12:1)*(1+Math.min(.3,(day-1)*.025));
-  this.atk=0;this.chew=0;this.groan=2+Math.random()*8;this.ph=Math.random()*6;this.dead=false;this.deadT=0;this.flash=0;this.wander=Math.random()*6.28;this.wT=0;this.stuck=0;this.side=0;this.swing=0;this.tilt=(Math.random()-.5)*.5;
+  this.atk=0;this.chew=0;this.groan=14+Math.random()*12;this.ph=Math.random()*6;this.dead=false;this.deadT=0;this.flash=0;this.wander=Math.random()*6.28;this.wT=0;this.stuck=0;this.side=0;this.swing=0;this.tilt=(Math.random()-.5)*.5;
   const r=Math.random,skinC=new THREE.Color().setHSL(.13+r()*.1,.1+r()*.12,.5+r()*.16);
   const cols=[skinC,feral?0x4a4038:SHIRTS[r()*SHIRTS.length|0],PANTS[r()*PANTS.length|0],zHair[r()*zHair.length|0]];
   // tělo (skinning) a pevné části (hlava, ruce) potřebují v r128 oddělené materiály
@@ -162,9 +162,15 @@ class Zombie{
 function isNight(){const h=time*24;return h>=22||h<6}
 function bloodNow(){const h=time*24,per=testMode?1:7;return(day%per===0&&h>=22)||(day>1&&(day-1)%per===0&&h<4)}
 function topSurface(x,z){for(let y=WH-2;y>0;y-=.5){if(solidAt(x,y,z)){let lo=y,hi=y+.5;for(let k=0;k<5;k++){const m=(lo+hi)/2;if(solidAt(x,m,z))lo=m;else hi=m}return hi}}return -1}
+// vidí hráč na bod? (ve výhledu ±70° od směru pohledu a nic pevného mezi očima a bodem)
+function seenByPlayer(x,y,z){const ex=P.pos.x,ey=P.pos.y+1.62,ez=P.pos.z,dx=x-ex,dy=y-ey,dz=z-ez,d=Math.hypot(dx,dy,dz);
+ if((-Math.sin(P.yaw)*dx-Math.cos(P.yaw)*dz)/Math.max(.01,Math.hypot(dx,dz))<.34)return false;
+ for(let t=.6;t<d-.3;t+=.45){const k=t/d;if(solidAt(ex+dx*k,ey+dy*k,ez+dz*k))return false}return true}
+// zombík se objeví potichu a vždy mimo dohled hráče: za zády, nebo schovaný za terénem/budovou (hlava i trup)
 function spawnZombie(kind,minD=24,maxD=38){
- for(let k=0;k<14;k++){const a=Math.random()*6.283,d=minD+Math.random()*(maxD-minD);const x=P.pos.x+Math.cos(a)*d,z=P.pos.z+Math.sin(a)*d;
+ for(let k=0;k<24;k++){const a=Math.random()*6.283,d=minD+Math.random()*(maxD-minD);const x=P.pos.x+Math.cos(a)*d,z=P.pos.z+Math.sin(a)*d;
   if(x<6||z<6||x>WX-6||z>WZ-6)continue;const y=topSurface(x,z);if(y<SEA+.3)continue;if(objSolid(x,y-.2,z))continue;if(B(Math.floor(x),Math.floor(y-.5),Math.floor(z)))continue;
+  if(seenByPlayer(x,y+1.6,z)||seenByPlayer(x,y+.9,z))continue;
   zombies.push(new Zombie(x,y+.02,z,kind));return true}return false}
 const blockDmg=new Map();
 function damageBlock(x,y,z,amt){let b=B(x,y,z);if(!b)return;if(b===DOORT){y--;b=B(x,y,z);if(b!==DOOR)return}crackDirty=true;const i=bi(x,y,z);const d=(blockDmg.get(i)||0)+amt;
