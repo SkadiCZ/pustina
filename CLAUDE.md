@@ -52,7 +52,7 @@ Při změně generátoru světa nebo formátu uložení zvyš klíč uložení (
 - Sloty jsou v `MSLOTS` (`06-fx-weather-assets.js`), načítá `loadModels()` při startu do `GLB[slot]` (vycentrovaná a zmenšená šablona).
   Kde model chybí, zůstává procedurální/SDF verze – proto vždy jen `if(GLB.x)…else původní kód`.
 - Hotovo: `car` (vraky aut, `03-render.js`), `handgun` (ruka s pistolí v jednom modelu, `vmModel`; `pistol` = záloha bez ruky, soubor není), `axe`/`hammer`/`machete` (nástroje v ruce přes `glbTool()`),
-  `hand` (pěst s rukávem v prázdné ruce i u nástrojů – násada prochází pěstí, `vmInit`/`setHandPose`), `walker`/`fat`/`feral` + `*_lod` (zombíci), `deer` + `deer_lod` (jelen).
+  `hand` (pěst s rukávem v prázdné ruce i u nástrojů – násada prochází pěstí, `vmInit`/`setHandPose`), `walker`, `walker2`–`walker4` (varianty chodce, náhodně), `fat`, `feral` + `*_lod` (zombíci), `deer` + `deer_lod` (jelen).
 - Meshy postavy nemají kostru: `glbSkinGeo(slot,segs,nb)` dopočítá váhy ke kostem hry z kapslí podle orientačních bodů `rig` v `MSLOTS`
   (zombík: rameno, kyčel, koleno, kotník, poloměry trupu; jelen: nohy, kořen krku, hlava, nos, paroží). Nový model postavy = změř body
   (řezy sítě po zmenšení) a doplň `rig`. Zombíci musí být v A-póze (paže ~35–40° od těla), čelem do +Z. Utržená hlava = `head.scale≈0`.

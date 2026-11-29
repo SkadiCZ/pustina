@@ -114,6 +114,10 @@ async function loadCustom(){try{await loadFolder()}catch(e){}try{const all=await
 // len = delší vodorovný rozměr, h = výška (m). rig = orientační body modelu po zmenšení (x od středu, y od země) pro automatické vážení kostí.
 const MSLOTS={car:{n:'Vrak auta',len:4.3,axis:'x'},pistol:{n:'Pistole (v ruce)',len:.212,axis:'x',vm:{top:.101,z:-.05,bore:.081,rx:0}},
  walker:{n:'Zombík chodec',h:1.76,rig:{sh:[.17,1.41],hip:[.12,.87],knee:[.155,.47],ankle:[.17,.1],tr:[.12,.14]}},walker_lod:{n:'Zombík chodec (zdálky)',h:1.76},
+ // další varianty chodce (náhodně se střídají): dělník v reflexní vestě, žena v šatech, mladík v bundě
+ walker2:{n:'Chodec – dělník',h:1.76,rig:{sh:[.17,1.38],hip:[.12,.82],knee:[.16,.46],ankle:[.19,.1],tr:[.14,.16]}},walker2_lod:{n:'Chodec – dělník (zdálky)',h:1.76},
+ walker3:{n:'Chodec – žena',h:1.72,rig:{sh:[.17,1.33],hip:[.11,.78],knee:[.16,.45],ankle:[.2,.1],tr:[.12,.13]}},walker3_lod:{n:'Chodec – žena (zdálky)',h:1.72},
+ walker4:{n:'Chodec – mladík',h:1.76,rig:{sh:[.17,1.37],hip:[.11,.8],knee:[.16,.46],ankle:[.2,.1],tr:[.13,.16]}},walker4_lod:{n:'Chodec – mladík (zdálky)',h:1.76},
  fat:{n:'Tlustý zombík',h:1.76,rig:{sh:[.22,1.4],hip:[.13,.84],knee:[.17,.46],ankle:[.19,.1],tr:[.2,.24]}},fat_lod:{n:'Tlustý zombík (zdálky)',h:1.76},
  // ruka v prázdné dlani (pěst s rukávem): předloktí po prepGLB míří do +X, pěst v -X, palec +Y, prsty +Z; fist = střed pěsti v souřadnicích paže
  // ruka s pistolí v jednom modelu (nahrazuje pistol + SDF ruku): po prepGLB hlaveň v -X; pos = posun v souřadnicích paže, bore = výška osy hlavně

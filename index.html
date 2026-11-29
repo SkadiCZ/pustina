@@ -4938,8 +4938,10 @@ class Zombie{
   const r=Math.random,skinC=new THREE.Color().setHSL(.13+r()*.1,.1+r()*.12,.5+r()*.16);
   const cols=[skinC,feral?0x4a4038:SHIRTS[r()*SHIRTS.length|0],PANTS[r()*PANTS.length|0],zHair[r()*zHair.length|0]];
   // tělo (skinning) a pevné části (hlava, ruce) potřebují v r128 oddělené materiály
-  const glb=!!(GLB[kind]&&MSLOTS[kind]&&MSLOTS[kind].rig),rig=glb&&MSLOTS[kind].rig;this.glb=glb;
-  let mat,matR;if(glb){const G=zGlbGeo(kind,rig);mat=G.mat.clone();mat.skinning=true;mat.color.setHSL(0,0,.86+r()*.18);matR=mat}else{mat=zMat(...cols,true);matR=zMat(...cols,false)}this.skin=mat;this.shirt=matR;
+  // model: u chodce náhodná varianta z načtených (walker, walker2…), jinak podle druhu
+  const vars=(kind==='walker'?['walker','walker2','walker3','walker4']:[kind]).filter(k=>GLB[k]&&MSLOTS[k]&&MSLOTS[k].rig),slot=vars[r()*vars.length|0];
+  const glb=!!slot,rig=glb&&MSLOTS[slot].rig;this.glb=glb;
+  let mat,matR;if(glb){const G=zGlbGeo(slot,rig);mat=G.mat.clone();mat.skinning=true;mat.color.setHSL(0,0,.86+r()*.18);matR=mat}else{mat=zMat(...cols,true);matR=zMat(...cols,false)}this.skin=mat;this.shirt=matR;
   // kosti ve stejné hierarchii jako dřív (animace v updZombies se nemění)
   const Bn=()=>new THREE.Bone(),root=new THREE.Group(),hips=Bn();hips.position.y=.93;
   const spine=Bn();spine.position.y=.06;hips.add(spine);const neck=Bn();neck.position.y=.52;spine.add(neck);const head=Bn();head.position.y=-.02;neck.add(head);
@@ -4949,7 +4951,7 @@ class Zombie{
   for(const sx of[-1,1]){const hp=Bn();if(glb)hp.position.set(sx*rig.hip[0],rig.hip[1]-.93,0);else hp.position.set(sx*.095,-.01,0);hips.add(hp);const kn=Bn();kn.position.y=glb?rig.knee[1]-rig.hip[1]:-.45;hp.add(kn);bones.push(hp,kn);legs.push({hp,kn})}
   for(const a of arms)a.sh.rotation.z=a.sx*ZA;// klidová póza modelu
   const mk=g=>{const m=new THREE.SkinnedMesh(g,mat);m.castShadow=true;m.frustumCulled=false;return m};
-  const body=mk(glb?zGlbGeo(kind).geo:ZG.body[kind]),lod=mk(glb?(GLB[kind+'_lod']?zGlbGeo(kind+'_lod',rig).geo:zGlbGeo(kind).geo):ZG.lod[kind]);root.add(hips,body,lod);root.updateMatrixWorld(true);
+  const body=mk(glb?zGlbGeo(slot).geo:ZG.body[kind]),lod=mk(glb?(GLB[slot+'_lod']?zGlbGeo(slot+'_lod',rig).geo:zGlbGeo(slot).geo):ZG.lod[kind]);root.add(hips,body,lod);root.updateMatrixWorld(true);
   const skel=new THREE.Skeleton(bones);body.bind(skel);lod.bind(skel);lod.visible=false;
   for(const a of arms)a.sh.rotation.z=0;
   const hv=feral?'feral':'walker',hands=[];let hm=null;head.rotation.z=this.tilt;
@@ -5617,6 +5619,10 @@ async function loadCustom(){try{await loadFolder()}catch(e){}try{const all=await
 // len = delší vodorovný rozměr, h = výška (m). rig = orientační body modelu po zmenšení (x od středu, y od země) pro automatické vážení kostí.
 const MSLOTS={car:{n:'Vrak auta',len:4.3,axis:'x'},pistol:{n:'Pistole (v ruce)',len:.212,axis:'x',vm:{top:.101,z:-.05,bore:.081,rx:0}},
  walker:{n:'Zombík chodec',h:1.76,rig:{sh:[.17,1.41],hip:[.12,.87],knee:[.155,.47],ankle:[.17,.1],tr:[.12,.14]}},walker_lod:{n:'Zombík chodec (zdálky)',h:1.76},
+ // další varianty chodce (náhodně se střídají): dělník v reflexní vestě, žena v šatech, mladík v bundě
+ walker2:{n:'Chodec – dělník',h:1.76,rig:{sh:[.17,1.38],hip:[.12,.82],knee:[.16,.46],ankle:[.19,.1],tr:[.14,.16]}},walker2_lod:{n:'Chodec – dělník (zdálky)',h:1.76},
+ walker3:{n:'Chodec – žena',h:1.72,rig:{sh:[.17,1.33],hip:[.11,.78],knee:[.16,.45],ankle:[.2,.1],tr:[.12,.13]}},walker3_lod:{n:'Chodec – žena (zdálky)',h:1.72},
+ walker4:{n:'Chodec – mladík',h:1.76,rig:{sh:[.17,1.37],hip:[.11,.8],knee:[.16,.46],ankle:[.2,.1],tr:[.13,.16]}},walker4_lod:{n:'Chodec – mladík (zdálky)',h:1.76},
  fat:{n:'Tlustý zombík',h:1.76,rig:{sh:[.22,1.4],hip:[.13,.84],knee:[.17,.46],ankle:[.19,.1],tr:[.2,.24]}},fat_lod:{n:'Tlustý zombík (zdálky)',h:1.76},
  // ruka v prázdné dlani (pěst s rukávem): předloktí po prepGLB míří do +X, pěst v -X, palec +Y, prsty +Z; fist = střed pěsti v souřadnicích paže
  // ruka s pistolí v jednom modelu (nahrazuje pistol + SDF ruku): po prepGLB hlaveň v -X; pos = posun v souřadnicích paže, bore = výška osy hlavně

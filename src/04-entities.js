@@ -132,8 +132,10 @@ class Zombie{
   const r=Math.random,skinC=new THREE.Color().setHSL(.13+r()*.1,.1+r()*.12,.5+r()*.16);
   const cols=[skinC,feral?0x4a4038:SHIRTS[r()*SHIRTS.length|0],PANTS[r()*PANTS.length|0],zHair[r()*zHair.length|0]];
   // tělo (skinning) a pevné části (hlava, ruce) potřebují v r128 oddělené materiály
-  const glb=!!(GLB[kind]&&MSLOTS[kind]&&MSLOTS[kind].rig),rig=glb&&MSLOTS[kind].rig;this.glb=glb;
-  let mat,matR;if(glb){const G=zGlbGeo(kind,rig);mat=G.mat.clone();mat.skinning=true;mat.color.setHSL(0,0,.86+r()*.18);matR=mat}else{mat=zMat(...cols,true);matR=zMat(...cols,false)}this.skin=mat;this.shirt=matR;
+  // model: u chodce náhodná varianta z načtených (walker, walker2…), jinak podle druhu
+  const vars=(kind==='walker'?['walker','walker2','walker3','walker4']:[kind]).filter(k=>GLB[k]&&MSLOTS[k]&&MSLOTS[k].rig),slot=vars[r()*vars.length|0];
+  const glb=!!slot,rig=glb&&MSLOTS[slot].rig;this.glb=glb;
+  let mat,matR;if(glb){const G=zGlbGeo(slot,rig);mat=G.mat.clone();mat.skinning=true;mat.color.setHSL(0,0,.86+r()*.18);matR=mat}else{mat=zMat(...cols,true);matR=zMat(...cols,false)}this.skin=mat;this.shirt=matR;
   // kosti ve stejné hierarchii jako dřív (animace v updZombies se nemění)
   const Bn=()=>new THREE.Bone(),root=new THREE.Group(),hips=Bn();hips.position.y=.93;
   const spine=Bn();spine.position.y=.06;hips.add(spine);const neck=Bn();neck.position.y=.52;spine.add(neck);const head=Bn();head.position.y=-.02;neck.add(head);
@@ -143,7 +145,7 @@ class Zombie{
   for(const sx of[-1,1]){const hp=Bn();if(glb)hp.position.set(sx*rig.hip[0],rig.hip[1]-.93,0);else hp.position.set(sx*.095,-.01,0);hips.add(hp);const kn=Bn();kn.position.y=glb?rig.knee[1]-rig.hip[1]:-.45;hp.add(kn);bones.push(hp,kn);legs.push({hp,kn})}
   for(const a of arms)a.sh.rotation.z=a.sx*ZA;// klidová póza modelu
   const mk=g=>{const m=new THREE.SkinnedMesh(g,mat);m.castShadow=true;m.frustumCulled=false;return m};
-  const body=mk(glb?zGlbGeo(kind).geo:ZG.body[kind]),lod=mk(glb?(GLB[kind+'_lod']?zGlbGeo(kind+'_lod',rig).geo:zGlbGeo(kind).geo):ZG.lod[kind]);root.add(hips,body,lod);root.updateMatrixWorld(true);
+  const body=mk(glb?zGlbGeo(slot).geo:ZG.body[kind]),lod=mk(glb?(GLB[slot+'_lod']?zGlbGeo(slot+'_lod',rig).geo:zGlbGeo(slot).geo):ZG.lod[kind]);root.add(hips,body,lod);root.updateMatrixWorld(true);
   const skel=new THREE.Skeleton(bones);body.bind(skel);lod.bind(skel);lod.visible=false;
   for(const a of arms)a.sh.rotation.z=0;
   const hv=feral?'feral':'walker',hands=[];let hm=null;head.rotation.z=this.tilt;
