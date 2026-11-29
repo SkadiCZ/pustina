@@ -33,7 +33,10 @@ NAV_STEP = """(()=>{dev.tick(5);const {px,pz,R}=_w;
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
-        pg = await b.new_page(viewport={'width': 1280, 'height': 720})
+        pg = await b.new_page(viewport={'width': int(os.environ.get('W', 1280)), 'height': int(os.environ.get('H', 720))})
+        if os.environ.get('THREE_LOCAL'):  # Three.js r128 z disku, když není přístup na cdnjs
+            body = open(os.environ['THREE_LOCAL'], 'rb').read()
+            await pg.route('**/cdnjs.cloudflare.com/**', lambda r: r.fulfill(body=body, content_type='text/javascript'))
         errors, missing, fails = [], {'assets': 0, 'api': 0}, []
         pg.on('pageerror', lambda e: errors.append(f'PAGEERROR: {e}'))
         pg.on('console', lambda m: errors.append(f'console.{m.type}: {m.text}')
@@ -46,25 +49,25 @@ async def main():
         pg.on('response', on_resp)
         await pg.goto(URL)
         await pg.wait_for_selector('#menu:not([hidden])', timeout=120000)
-        await pg.screenshot(path=f'{OUT}/1-menu.png')
+        await pg.screenshot(timeout=240000, path=f'{OUT}/1-menu.png')
         await pg.evaluate("document.querySelector('#oTest').checked=true; document.querySelector('#bNew').click()")
         await pg.wait_for_timeout(3000)
         E = pg.evaluate
         await E("dev.setTime(.45)"); await pg.wait_for_timeout(1500)
-        await pg.screenshot(path=f'{OUT}/2-den.png')
+        await pg.screenshot(timeout=240000, path=f'{OUT}/2-den.png')
         # vrak auta zblízka
         await E("""(()=>{const c=dev.objs.find(o=>o.t==='car'&&o.alive);if(!c)return;const a=c.rot+.6;
           dev.P.pos.set(c.x+Math.cos(a)*5.5,c.y+.3,c.z+Math.sin(a)*5.5);dev.P.vel.set(0,0,0);dev.lookAt(c.x,c.z,c.y+.6)})()""")
         await pg.wait_for_timeout(1500)
-        await pg.screenshot(path=f'{OUT}/3-vrak.png')
+        await pg.screenshot(timeout=240000, path=f'{OUT}/3-vrak.png')
         # zombíci přímo před hráčem
         await E("""(()=>{const P=dev.P;P.yaw+=Math.PI;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
           for(const [d,s,k] of [[6,-1.2,'walker'],[7,1.3,'fat'],[9,0,'feral']])dev.spawnAt(k,P.pos.x+fx*d-fz*s,P.pos.z+fz*d+fx*s);
           const z=dev.zombies[dev.zombies.length-1];dev.lookAt(z.pos.x,z.pos.z,z.pos.y+1);dev.tick(.5)})()""")
         await pg.wait_for_timeout(1500)
-        await pg.screenshot(path=f'{OUT}/4-zombici.png')
+        await pg.screenshot(timeout=240000, path=f'{OUT}/4-zombici.png')
         await E("dev.setWeather('storm'); dev.weather.rain=1; dev.weather.cloud=1"); await pg.wait_for_timeout(2000)
-        await pg.screenshot(path=f'{OUT}/5-bourka.png')
+        await pg.screenshot(timeout=240000, path=f'{OUT}/5-bourka.png')
         await E("dev.setWeather('clear'); dev.weather.rain=0; dev.weather.cloud=0")
         # navigace zombíků
         st = await E(NAV_SETUP)
@@ -77,13 +80,13 @@ async def main():
                 if r['wood'] or r['stone'] or r['php'] < 100: break
             print('Navigace:', r)
             await E("dev.lookAt(_z.pos.x,_z.pos.z,_z.pos.y+1)"); await pg.wait_for_timeout(1200)
-            await pg.screenshot(path=f'{OUT}/6-navigace.png')
+            await pg.screenshot(timeout=240000, path=f'{OUT}/6-navigace.png')
             if r['stoneHits'] or r['stone']: fails.append(f'navigace: zombík kousal kamennou stěnu místo dřevěné ({r})')
             elif not r['wood'] and r['php'] >= 100: fails.append(f'navigace: zombík se za 80 s nedostal přes ohradu ({r})')
         await E("dev.P.hp=100; dev.setTime(.93)"); await pg.wait_for_timeout(3000)
-        await pg.screenshot(path=f'{OUT}/7-krvavy-mesic.png')
+        await pg.screenshot(timeout=240000, path=f'{OUT}/7-krvavy-mesic.png')
         await pg.keyboard.press('Tab'); await pg.wait_for_timeout(800)
-        await pg.screenshot(path=f'{OUT}/8-batoh.png')
+        await pg.screenshot(timeout=240000, path=f'{OUT}/8-batoh.png')
         await b.close()
         print('Screenshoty:', OUT)
         print(f"Očekávané chybějící soubory: assets {missing['assets']}×, API žebříčku {missing['api']}×")

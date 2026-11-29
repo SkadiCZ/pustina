@@ -92,7 +92,7 @@ function targetInfo(h){if(!h)return null;if(h.k==='animal')return{n:h.a.kind==='
  if(h.k==='obj')return{...OBJD[h.o.t],key:'o'+h.o.id};if(h.k==='tuft')return{n:'Tráva',hard:.15,key:'t'+h.i};
  if(h.k==='ter'){const tp=terrainPoint(h);if(!tp)return null;if(tp[1]<=1)return{n:'Podloží',hard:1e9,key:'x'};const m=gmat[gi(...tp)]||M_DIRT;return{...TMAT[m],key:'g'+gi(...tp),tp}}return null}
 const held=()=>inv[sel]?IT[inv[sel].id]:null;
-let aiming=false;
+let aiming=false,fovOverride=0;
 function tryAttack(click){
  const it=held();if(it&&(it.bow||it.gun))return false;if(P.atkCd>0)return false;
  const h=pick(2.8);if(h&&h.k==='animal'){const a=h.a,kx=a.pos.x-P.pos.x,kz=a.pos.z-P.pos.z,kd=Math.hypot(kx,kz)||1;P.atkCd=.55;swingT=1;hitAnimal(a,((it&&it.dmg)||3)*(1+.1*perks.sila),{x:kx/kd,z:kz/kd});return true}
@@ -380,7 +380,7 @@ function frame(now){
  if(state==='play'){const moving=update(dt);
   shake=Math.max(0,shake-dt);const bob=Math.sin(P.bob)*.04;
   camera.position.set(P.pos.x+(Math.random()-.5)*shake*.25,P.pos.y+1.62+bob,P.pos.z+(Math.random()-.5)*shake*.25);camera.rotation.set(P.pitch,P.yaw,0);
-  const fov=aiming?46:72;if(Math.abs(camera.fov-fov)>.1){camera.fov+=(fov-camera.fov)*Math.min(1,dt*12);camera.updateProjectionMatrix()}
+  const fov=fovOverride||(aiming?46:72);if(Math.abs(camera.fov-fov)>.1){camera.fov+=(fov-camera.fov)*Math.min(1,dt*12);camera.updateProjectionMatrix()}
   for(const id of tDirty)buildTerrain(Math.floor(id/WC),id%WC);tDirty.clear();for(const t of bDirty)rebuildBlocks(t);bDirty.clear();updCracks();updDoors(dt);flash.intensity=flashOn?2.6:0;
   updateHeld();updViewmodel(dt,moving);vm.visible=true;updHUD(dt);
  }else if(state==='menu'||state==='load'){
@@ -392,8 +392,9 @@ function frame(now){
 
 /* ================= start ================= */
 setTimeout(async()=>{
- try{await loadCustom();initGfx();vmInit();
+ try{const models=SDFQ.start();await loadCustom();initGfx();
   const sv=readSave();if(sv&&sv.seed!==undefined&&sv.dm){buildWorld(sv.seed,sv);fresh=false}else buildWorld((Math.random()*1e9)|0,null);
+  $('#loading').textContent='Připravuji modely…';await models;console.log('modely (SDF):',Math.round(SDFQ.ms),'ms');for(const k of['ro','ir'])if(OBJM[k])OBJM[k].geometry=SDFQ.get('rock');vmInit();
   $('#loading').hidden=true;state='menu';showMenu();
   if(matchMedia('(pointer:coarse)').matches)$('#mnote').textContent='Vypadá to na dotykové zařízení – hra potřebuje klávesnici a myš.';
   requestAnimationFrame(frame);
@@ -402,7 +403,8 @@ setTimeout(async()=>{
    spawnAt:(k,x,z)=>{const y=topSurface(x,z);if(y<0)return null;const zz=new Zombie(x,y+.02,z,k||'walker');zombies.push(zz);return zz},
    lookAt:(x,z,y)=>{P.yaw=Math.atan2(-(x-P.pos.x),-(z-P.pos.z));P.pitch=y===undefined?-.05:Math.atan2(y-P.pos.y-1.62,Math.hypot(x-P.pos.x,z-P.pos.z))},
    setSlot:(i,id,n=1)=>{inv[i]=id?{id,n}:null;invDirty=true;heldId=-1},
-   set spawnOff(v){spawnOff=!!v},
+   set spawnOff(v){spawnOff=!!v},set aim(v){aiming=!!v},set zoom(v){fovOverride=v},vm,
+   animalAt:(k,x,z)=>{const y=topSurface(x,z);if(y<0)return null;const a=new Animal(k||'deer',x,y+.02,z);animals.push(a);return a},
    get gun(){return{mag:gunMag,reloadT,ammo:count(123)}},
    tick:s=>{for(let t=0;t<s&&state==='play';t+=.05)update(.05)}};
  }catch(e){$('#loading').textContent='Chyba při startu: '+e.message;throw e}

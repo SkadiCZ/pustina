@@ -5,6 +5,7 @@ const fs = require('fs'), path = require('path');
 const SRC = path.join(__dirname, 'src');
 const ORDER = [
   '01-util-textures.js',     // pomocné funkce, šum, procedurální textury
+  '01b-sdf.js',              // SDF modelování organických tvarů (ruka, zombíci, zvěř)
   '02-defs-world.js',        // bloky, předměty, recepty, ikony, generátor světa
   '03-render.js',            // renderer, obloha, terén (surface nets), bloky, stromy, dveře, světla
   '04-entities.js',          // fyzika, zombíci, šípy, částice, ruka a nástroje

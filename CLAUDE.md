@@ -28,6 +28,7 @@
 | soubor | obsah |
 |---|---|
 | `01-util-textures.js` | šum (Perlin, fbm), generátor procedurálních textur do `TEXC` |
+| `01b-sdf.js` | **SDF modelář** organických modelů (ruka, zombíci, zvěř, balvany): tvary `sph/ell/cap/box/cyl/tor` se hladce sjednocují (`k`), převod na síť surface nets, normály a AO z pole, oblasti materiálu (`tag`), váhy kostí; `triplanarMat()` (modely nemají UV); fronta `SDFQ` generuje modely paralelně ve Web Workerech při načtení stránky |
 | `02-defs-world.js` | `BLK` (bloky), `IT` (předměty), `RECIPES`, `UPG` (vylepšování kladivem), `LOOT`, ikony, `genWorld()` – terén jako hustotní pole, město, domy, chatky, příroda |
 | `03-render.js` | renderer, obloha, terén přes **surface nets** s triplanar shaderem, instancované bloky, stromy/keře/balvany/tráva, dveře, praskliny, světla ohňů, baterka, mraky |
 | `04-entities.js` | fyzika postav (`move`, `groundAt`, `solidAt`), zombíci (model z kloubů, AI, kousání bloků, navigace `nav*` – Dijkstra kolem hráče, cena = čas chůze + prokousání bloků), šípy, částice, ruka a nástroje ve výhledu |
@@ -36,6 +37,14 @@
 | `07-game.js` | syntetické zvuky `sfx()`, inventář a výroba, interakce (E), kladivo, čas a obloha, HUD, ovládání, ukládání (`localStorage`, klíč `pustina-save-v4`), hlavní smyčka |
 
 Při změně generátoru světa nebo formátu uložení zvyš klíč uložení (`SAVE_KEY`), jinak se staré hry rozbijí.
+
+## Modely (SDF)
+- Modelová funkce vrací `SDF.model([{s:tvar,k:hladkost,tag:oblast,bone:kost,sub:odečíst}],{disp,dispMax})`. Registruje se `SDFQ.fn(fce)` a úloha `SDFQ.add(klíč,{fn,args,cell,opt})`;
+  geometrie je pak v `SDFQ.get(klíč)` (až po `await models` při startu). Modelová funkce běží ve workeru – smí používat jen `THREE`, `SDF`, `vnoise3` a `SDFQ.consts`.
+- Zombíci a jelen jsou `SkinnedMesh`: kosti mají stejnou hierarchii jako dřív (animace v `updZombies`/`updAnimals` se nemění), model je v A-póze kvůli vahám.
+  V r128 nesmí skinovaná a obyčejná síť sdílet materiál (proto `zMat(...,true/false)`).
+- Ruka a předmět v ruce se kreslí ve **druhém průchodu** (vrstva 1, vlastní hloubkový buffer) – `renderFrame()` v `06`. Nové předměty v ruce projdou `vmLayer()`.
+- Náhled modelů zblízka: `python tools/models_preview.py` (sekce `ONLY=vm,zombie,animal,world`, `DETAIL=1` jen detaily ruky, `THREE_LOCAL=…` bez přístupu na cdnjs).
 
 ## Spolupráce s Gemini CLI
 Gemini CLI je nainstalované (`gemini`). Používej ho jako **druhého člena týmu** pro tyto věci:

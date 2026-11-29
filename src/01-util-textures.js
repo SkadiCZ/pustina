@@ -109,16 +109,22 @@ function genTextures(){
   return c};
  TEXC.leaf=leafCard(81,[[58,92,34],[74,108,40],[46,76,28],[96,118,48]]);
  TEXC.bush=leafCard(82,[[52,86,34],[66,98,40],[40,70,28]],true);
- {// smrková větev
-  const c=mkCanvas(256),g=c.getContext('2d'),r=rng(83);g.scale(2,2);
-  g.strokeStyle='#3b2c1d';g.lineWidth=3;g.beginPath();g.moveTo(64,128);g.lineTo(64,4);g.stroke();
-  for(let y=124;y>6;y-=1.6){const w=(1-Math.abs(y-70)/70)*44+12;for(const s of[-1,1]){const cc=mix3([22,48,28],[50,84,46],r());g.strokeStyle=rgb(cc);g.lineWidth=1.3;g.beginPath();g.moveTo(64,y);g.lineTo(64+s*w*(.7+r()*.3),y-10-r()*8);g.stroke()}}
-  for(let k=0;k<30;k++){const y=10+r()*110,s=r()<.5?-1:1,x0=64,len=10+r()*26;g.strokeStyle='#33261a';g.lineWidth=1.2;g.beginPath();g.moveTo(x0,y);g.lineTo(x0+s*len,y-len*.5);g.stroke()}
+ {// smrková větev: hlavní větvička, boční výhony a husté jehličí (tmavé uvnitř, světlejší konečky), obrys se zužuje ke špičce
+  const N=512,c=mkCanvas(N),g=c.getContext('2d'),r=rng(83);g.scale(N/128,N/128);g.lineCap='round';
+  const needle=(x,y,a,l,cc)=>{g.strokeStyle=rgb(cc);g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()};
+  const twig=(x0,y0,ang,len,w,depth)=>{const x1=x0+Math.cos(ang)*len,y1=y0+Math.sin(ang)*len;g.strokeStyle=depth?'#4a3622':'#3a2a1a';g.lineWidth=w;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();
+   const n=Math.floor(len*2.6);for(let i=0;i<n;i++){const t=i/n,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t,fade=1-t*.35;for(const s of[-1,1]){const a=ang+s*(.9+r()*.5)-.25*s,l=(3.2+r()*2.4)*fade*(depth?.85:1);
+     needle(x,y,a,l,mix3([20,40,22],[54,86,44],Math.min(1,t*.6+r()*.5)))}}
+   // světlé nové výhony na koncích
+   g.lineWidth=.7;for(let i=0;i<10;i++){const a=ang+(r()-.5)*2.2,l=2+r()*2.5;needle(x1,y1,a,l,mix3([70,110,50],[110,140,70],r()))}
+   if(depth<1)for(let k=0;k<5;k++){const t=.2+k*.15+r()*.05,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t,s=k%2?1:-1;twig(x,y,ang+s*(.7+r()*.3),len*(.42-.04*k)*(1-t*.3),w*.55,depth+1)}};
+  g.lineWidth=.8;twig(64,126,-Math.PI/2,118,2.2,0);
   TEXC.pine=c}
- {// trs trávy
+ {// trs suché trávy (laděný k fotce trávy): světlá stébla s pár zelenými, tmavší jen u země
   const c=mkCanvas(256),g=c.getContext('2d'),r=rng(91);g.scale(2,2);
-  for(let k=0;k<56;k++){const x=20+r()*88,h=50+r()*72,b=(r()-.5)*40,cc=mix3([56,84,30],[160,150,84],r()*r());const gr=g.createLinearGradient(0,128,0,128-h);gr.addColorStop(0,rgb(mix3(cc,[0,0,0],.45)));gr.addColorStop(1,rgb(cc));g.fillStyle=gr;
-   g.beginPath();g.moveTo(x-2.2,128);g.quadraticCurveTo(x+b*.3,128-h*.6,x+b,128-h);g.quadraticCurveTo(x+b*.3+1.4,128-h*.6,x+2.2,128);g.fill()}
+  for(let k=0;k<70;k++){const x=16+r()*96,h=44+r()*78,b=(r()-.5)*46,dry=r(),cc=dry<.62?mix3([150,136,78],[196,180,118],r()):mix3([82,104,46],[120,134,62],r());
+   const gr=g.createLinearGradient(0,128,0,128-h);gr.addColorStop(0,rgb(mix3(cc,[40,34,20],.45)));gr.addColorStop(.35,rgb(cc));gr.addColorStop(1,rgb(mix3(cc,[230,220,170],.25)));g.fillStyle=gr;
+   const w=.9+r()*1.1;g.beginPath();g.moveTo(x-w,128);g.quadraticCurveTo(x+b*.3,128-h*.6,x+b,128-h);g.quadraticCurveTo(x+b*.3+w*.6,128-h*.6,x+w,128);g.fill()}
   TEXC.tuft=c}
  {// cihly: každá cihla vlastní odstín a zrno, otlučené hrany, zapuštěná malta, saze, výkvěty
   const rows=14,rh=S/rows,bw=S/4,mo=2.2*K,n=nfbm(S,16,16,4,102),f=nfbm(S,96,96,1,103),e=nfbm(S,24,24,2,104),r=rng(101);

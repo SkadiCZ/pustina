@@ -166,22 +166,35 @@ function addWind(m,amt){m.customProgramCacheKey=()=>'wind'+amt;m.onBeforeCompile
 #ifdef USE_INSTANCING
 float ph=instanceMatrix[3].x*.37+instanceMatrix[3].z*.21;transformed.x+=sin(uTime*1.7+ph)*${amt}*max(position.y,0.);transformed.z+=cos(uTime*1.3+ph)*${amt}*.6*max(position.y,0.);
 #endif`)};return m}
+// balvan: tři splynulé elipsoidy, seříznuté lomovými plochami a zvrásněné šumem (SDF)
+function rockModel(){const it=[{s:SDF.ell(0,.05,0,1,.72,.9),k:0},{s:SDF.ell(.35,.25,.2,.62,.55,.6),k:.25},{s:SDF.ell(-.4,-.05,-.25,.7,.5,.62),k:.3}];
+ const cut=(nx,ny,nz,d)=>{const l=Math.hypot(nx,ny,nz);nx/=l;ny/=l;nz/=l;it.push({s:{b:[-9,-9,-9,9,9,9],f:(x,y,z)=>x*nx+y*ny+z*nz-d},int:1,k:.05})};
+ cut(.3,1,.2,.62);cut(-.9,.35,.3,.78);cut(.6,.2,-.9,.72);cut(.2,-1,0,.28);cut(1,-.1,.4,.9);
+ return SDF.model(it,{disp:(x,y,z)=>vnoise3(x*2.2,y*2.2,z*2.2)*.09+vnoise3(x*6,y*6,z*6)*.03+vnoise3(x*17,y*17,z*17)*.01,dispMax:.16})}
+SDFQ.fn(rockModel);SDFQ.add('rock',{fn:'rockModel',args:[],cell:.045,opt:{lip:1.6,ao:.12},cost:2});
+const rockMats={};
+function rockMat(name){if(rockMats[name])return rockMats[name];const t=mkTex(TEXC[name],1);
+ return rockMats[name]=triplanarMat(new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92}),[{map:t,scale:.45,rough:1}],{key:'rock'})}
 function buildObjGeos(){
- const pineCrown=(()=>{const L=[];const r=rng(301);for(let t=0;t<9;t++){const y=2.6+t*.78,rad=2.6*(1-t/9.5)+.25;const n=7;for(let k=0;k<n;k++){const a=k/n*6.283+t*.5+r()*.3,g=new THREE.PlaneGeometry(1.25,rad*1.15);g.translate(0,rad*.55,0);g.rotateX(-1.72-r()*.22);g.rotateY(a);g.translate(0,y,0);L.push(g)}}
-  const top=new THREE.ConeGeometry(.5,1.6,6);top.translate(0,9.4,0);L.push(top);
-  const m=mergeGeos(L),na=m.attributes.normal,pa=m.attributes.position;for(let i=0;i<pa.count;i++){const v=new THREE.Vector3(pa.getX(i),(pa.getY(i)-5.5)*.5,pa.getZ(i)).normalize();na.setXYZ(i,v.x,v.y+.4,v.z)}return m})();
+ // smrk/borovice: přesleny větví po celé výšce, každá větev = dvě zkřížené karty (vodorovná převislá + svislá), nahoru se zkracují
+ const pineCrown=(()=>{const L=[];const r=rng(301);const y0=1.5,y1=9.5;let t=0;
+  for(let y=y0;y<y1;y+=.36+r()*.1,t++){const f=(y-y0)/(y1-y0),len=Math.pow(1-f,.85)*2.5+.32,n=f>.85?4:5+(r()<.5?1:0);
+   for(let k=0;k<n;k++){const a=k/n*6.283+t*1.3+r()*.4,droop=-1.62-f*.2-r()*.25+(1-f)*.18,w=Math.min(1.25,.55+len*.32);
+    for(const twist of[0,Math.PI/2]){const g=new THREE.PlaneGeometry(w*(twist?.62:1),len);g.translate(0,len*.47,0);g.rotateY(twist);g.rotateX(droop);g.rotateY(a);g.translate(0,y,0);L.push(g)}}}
+  for(const a of[0,Math.PI/2]){const g=new THREE.PlaneGeometry(.55,1.3);g.translate(0,y1+.45,0);g.rotateY(a);L.push(g)}// špička
+  const m=mergeGeos(L),na=m.attributes.normal,pa=m.attributes.position;for(let i=0;i<pa.count;i++){const v=new THREE.Vector3(pa.getX(i),(pa.getY(i)-5.2)*.45,pa.getZ(i)).normalize();na.setXYZ(i,v.x,v.y+.45,v.z)}return m})();
  const oakCrown=cards(64,[0,5.2,0],(r)=>{const a=r()*6.28,u=Math.acos(2*r()-1),d=Math.cbrt(r())*2.4;return{x:Math.sin(u)*Math.cos(a)*d*1.1,y:5.2+Math.cos(u)*d*.8,z:Math.sin(u)*Math.sin(a)*d*1.1,rx:r()*3,ry:r()*3,rz:r()*3}},1.9,302);
  const bushG=cards(18,[0,.55,0],(r)=>{const a=r()*6.28,d=r()*.55;return{x:Math.cos(a)*d,y:.45+r()*.4,z:Math.sin(a)*d,rx:r()*3,ry:r()*3,rz:r()*.6}},1,303);
- const trunkP=new THREE.CylinderGeometry(.12,.3,9.6,8);trunkP.translate(0,4.8,0);
+ const trunkP=(()=>{const g=new THREE.CylinderGeometry(.08,.3,10,10,8),p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i)+5,k=1+Math.max(0,.6-y)*.9;p.setX(i,p.getX(i)*k);p.setZ(i,p.getZ(i)*k)}g.translate(0,5,0);g.computeVertexNormals();return g})();
  const trunkO=mergeGeos([(()=>{const g=new THREE.CylinderGeometry(.22,.34,5,8);g.translate(0,2.5,0);return g})(),(()=>{const g=new THREE.CylinderGeometry(.06,.14,2.2,6);g.rotateZ(.8);g.translate(.8,4.3,0);return g})(),(()=>{const g=new THREE.CylinderGeometry(.06,.13,2,6);g.rotateZ(-.7);g.rotateY(2);g.translate(-.5,4.6,.5);return g})()]);
- const rockG=(()=>{const g=new THREE.IcosahedronGeometry(1,2),p=g.attributes.position,n=makeNoise(9);for(let i=0;i<p.count;i++){const v=new THREE.Vector3(p.getX(i),p.getY(i),p.getZ(i));const k=1+n(v.x*1.4+v.z,v.y*1.4)*.28+n(v.z*3,v.x*3)*.08;v.multiplyScalar(k);if(v.y<-.3)v.y=-.3+(v.y+.3)*.3;p.setXYZ(i,v.x,v.y,v.z)}g.computeVertexNormals();return g})();
+ const rockG=SDFQ.get('rock')||(()=>{const g=new THREE.IcosahedronGeometry(1,2);return g})();
  const tuftG=mergeGeos([0,1.05,2.1].map(a=>{const g=new THREE.PlaneGeometry(.9,.75);g.translate(0,.36,0);g.rotateY(a);const n=g.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);return g}));
  const barkM=std('bark',{repeat:[2,3],bump:3.5});
  const mk=(geo,mat,n,cast=true)=>{const m=new THREE.InstancedMesh(geo,mat,Math.max(1,n));m.frustumCulled=false;m.castShadow=cast;m.receiveShadow=true;if(mat.userData.depth)m.customDepthMaterial=mat.userData.depth;scene.add(m);return m};
  const pines=objs.filter(o=>o.t==='pine'),oaks=objs.filter(o=>o.t==='oak'),bushes=objs.filter(o=>o.t==='bush'),rocks=objs.filter(o=>o.t==='rock'),irons=objs.filter(o=>o.t==='iron');
  for(const k in OBJM){const m=OBJM[k];if(m.isGroup){scene.remove(m);if(m.userData.paint)m.userData.paint.dispose()}else{scene.remove(m);m.dispose()}}
  OBJM={pT:mk(trunkP,barkM,pines.length),pC:mk(pineCrown,addWind(foliageMat(TEXC.pine),.012),pines.length),oT:mk(trunkO,barkM,oaks.length),oC:mk(oakCrown,addWind(foliageMat(TEXC.leaf),.015),oaks.length),
-  bu:mk(bushG,addWind(foliageMat(TEXC.bush),.04),bushes.length),ro:mk(rockG,std('rock',{bump:3}),rocks.length),ir:mk(rockG,std('ore',{bump:3}),irons.length),
+  bu:mk(bushG,addWind(foliageMat(TEXC.bush),.04),bushes.length),ro:mk(rockG,rockMat('rock'),rocks.length),ir:mk(rockG,rockMat('ore'),irons.length),
   tu:mk(tuftG,addWind(foliageMat(TEXC.tuft),.18),tufts.length,false)};
  const col=new THREE.Color();
  const place=(list,keys,fn)=>list.forEach((o,i)=>{o.inst=i;o.keys=keys;fn(o,i)});

@@ -34,7 +34,14 @@ postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMateri
 function makeRT(){if(rt)rt.dispose();const pr=renderer.getPixelRatio(),w=Math.floor(innerWidth*pr),h=Math.floor(innerHeight*pr);
  rt=renderer.capabilities.isWebGL2&&THREE.WebGLMultisampleRenderTarget?new THREE.WebGLMultisampleRenderTarget(w,h,{samples:4}):new THREE.WebGLRenderTarget(w,h);postU.tD.value=rt.texture}
 addEventListener('resize',()=>{if(rt)makeRT()});
-function renderFrame(){if(postOn){if(!rt)makeRT();renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(postScene,postCam)}else{renderer.setRenderTarget(null);renderer.render(scene,camera)}}
+// 1. průchod: svět (vrstva 0); 2. průchod: ruka a předmět (vrstva 1) přes vymazaný hloubkový buffer
+let vmLightT=0;
+function renderFrame(){if(postOn&&!rt)makeRT();renderer.setRenderTarget(postOn?rt:null);
+ if(--vmLightT<=0){vmLightT=120;scene.traverse(o=>{if(o.isLight)o.layers.enable(1)})}
+ camera.layers.set(0);renderer.render(scene,camera);
+ if(vm.visible){const au=renderer.autoClear,su=renderer.shadowMap.autoUpdate;renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;renderer.clearDepth();camera.layers.set(1);
+  renderer.render(scene,camera);camera.layers.set(0);renderer.autoClear=au;renderer.shadowMap.autoUpdate=su}
+ if(postOn){renderer.setRenderTarget(null);renderer.render(postScene,postCam)}}
 
 /* ================= počasí ================= */
 const weather={type:'clear',t:240,rain:0,fog:0,cloud:.3,flash:0,thunder:-1};

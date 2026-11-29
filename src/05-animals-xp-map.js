@@ -1,27 +1,68 @@
 /* ================= zvěř ================= */
-const animals=[];let furTex=null;
+// Jelen: souvislé tělo s kostrou (SDF → SkinnedMesh). Kosti: 0 tělo, 1 krk, 2 hlava, 3–6 horní část nohou (LP, PP, LZ, PZ), 7–10 spodní část nohou.
+// Oblasti: 0 srst, 1 světlá srst (břicho, hrdlo, ocas), 2 kopyta a nos, 3 oči, 4 paroží
+// Klidová póza modelu odpovídá ostražitému postoji (neck.rotation.x = -0.55, jak ho nastavuje updAnimals).
+const DEER_NECK0=1.15;// pevné natočení kořene krku: výsledný úhel krku = DEER_NECK0 + neck.rotation.x
+function deerModel(stag){
+ const it=[],A=(s,k,tag,bone)=>it.push({s,k,tag,bone});
+ A(SDF.ell(0,1.0,-.02,.19,.22,.5),0,0,0);A(SDF.ell(0,.97,.27,.18,.27,.24),.08,0,0);A(SDF.ell(0,1.02,-.33,.185,.23,.24),.08,0,0);// trup, hruď, záď
+ A(SDF.ell(0,.86,.0,.15,.12,.36),.08,1,0);// břicho
+ A(SDF.ell(0,1.07,-.57,.045,.075,.05,-.5,0,0),.03,1,0);// ocásek
+ // krk (ostražitý postoj)
+ const a=DEER_NECK0-.55,dN=[0,Math.cos(a),Math.sin(a)],N0=[0,1.1,.4],N1=N0.map((v,i)=>v+dN[i]*.5);
+ A(SDF.cap(...N0,...N1,.105,.062),.07,0,1);A(SDF.ell(0,1.25,.55,.06,.12,.07,-a,0,0),.05,1,1);// hrdlo
+ // hlava: lebka, čenich, nos, uši, oči
+ const H=[0,N1[1]+.03,N1[2]+.04];
+ A(SDF.ell(H[0],H[1],H[2],.068,.072,.09),.04,0,2);A(SDF.cap(0,H[1]-.01,H[2]+.04,0,H[1]-.09,H[2]+.21,.052,.03),.04,0,2);
+ A(SDF.sph(0,H[1]-.092,H[2]+.225,.022),.01,2,2);A(SDF.ell(0,H[1]-.1,H[2]+.19,.03,.02,.04),.02,1,2);
+ for(const sx of[-1,1]){A(SDF.ell(sx*.075,H[1]+.08,H[2]-.04,.022,.075,.038,0,0,sx*.7),.02,0,2);A(SDF.sph(sx*.056,H[1]+.012,H[2]+.06,.014),.004,3,2)}
+ if(stag)for(const sx of[-1,1]){const b=[sx*.035,H[1]+.07,H[2]-.02],m1=[sx*.11,H[1]+.26,H[2]-.06],t1=[sx*.16,H[1]+.42,H[2]+.02];
+  A(SDF.cap(...b,...m1,.014,.01),.01,4,2);A(SDF.cap(...m1,...t1,.01,.006),.006,4,2);A(SDF.cap(...m1,sx*.08,H[1]+.36,H[2]+.1,.008,.005),.005,4,2);A(SDF.cap(sx*.08,H[1]+.17,H[2]-.04,sx*.04,H[1]+.27,H[2]+.08,.008,.005),.005,4,2)}
+ // nohy: přední rovně, zadní se zalomeným hlezenem
+ for(const[i,sx,fr]of[[0,-1,1],[1,1,1],[2,-1,0],[3,1,0]]){const up=3+i,lo=7+i;
+  if(fr){const S=[sx*.105,.95,.34],K=[sx*.1,.52,.37],F=[sx*.1,.07,.35];A(SDF.ell(sx*.11,.88,.33,.06,.16,.085),.06,0,up);A(SDF.cap(...S,...K,.055,.032),.03,0,up);
+   A(SDF.cap(...K,...F,.024,.017),.012,0,lo);A(SDF.sph(...K,.03),.01,0,lo);A(SDF.box(F[0],.035,F[2]+.01,.019,.035,.026,.008),.006,2,lo)}
+  else{const S=[sx*.115,.92,-.36],K=[sx*.11,.47,-.47],F=[sx*.11,.07,-.4];A(SDF.ell(sx*.12,.84,-.37,.075,.19,.13),.07,0,up);A(SDF.cap(...S,...K,.06,.03),.03,0,up);
+   A(SDF.cap(...K,...F,.022,.017),.012,0,lo);A(SDF.sph(...K,.028),.01,0,lo);A(SDF.box(F[0],.035,F[2]+.01,.019,.035,.026,.008),.006,2,lo)}}
+ return SDF.model(it,{disp:(x,y,z)=>vnoise3(x*40,y*40,z*40)*.003+vnoise3(x*120,y*160,z*120)*.001,dispMax:.008})}
+function rabbitModel(){const it=[],A=(s,k,tag)=>it.push({s,k,tag});
+ A(SDF.ell(0,.15,-.02,.1,.1,.15),0,0);A(SDF.ell(0,.13,-.1,.11,.1,.1),.05,0);// tělo a stehna
+ for(const sx of[-1,1]){A(SDF.ell(sx*.07,.09,-.09,.04,.07,.09),.04,0);A(SDF.ell(sx*.06,.02,-.04,.025,.018,.08),.02,0)}// zadní běhy
+ for(const sx of[-1,1])A(SDF.cap(sx*.04,.12,.09,sx*.04,.02,.11,.016,.012),.02,0);// přední běhy
+ A(SDF.ell(0,.25,.12,.06,.06,.075),.05,0);A(SDF.ell(0,.23,.18,.04,.035,.04),.03,0);A(SDF.sph(0,.225,.215,.009),.004,2);// hlava, čenich, nos
+ for(const sx of[-1,1]){A(SDF.ell(sx*.03,.37,.08,.017,.1,.03,-.35,0,sx*.25),.02,0);A(SDF.sph(sx*.037,.26,.165,.011),.003,3)}// uši, oči
+ A(SDF.sph(0,.17,-.16,.035),.02,1);A(SDF.ell(0,.1,.06,.06,.05,.06),.04,1);// ocásek, světlé bříško
+ return SDF.model(it,{disp:(x,y,z)=>vnoise3(x*90,y*90,z*90)*.002,dispMax:.004})}
+SDFQ.consts.DEER_NECK0=DEER_NECK0;SDFQ.fn(deerModel,rabbitModel);
+SDFQ.add('deer-doe',{fn:'deerModel',args:[false],cell:.016,opt:{bones:11,blend:.035,wide:.09,ao:.03},cost:5});
+SDFQ.add('deer-stag',{fn:'deerModel',args:[true],cell:.016,opt:{bones:11,blend:.035,wide:.09,ao:.03},cost:5});
+SDFQ.add('rabbit',{fn:'rabbitModel',args:[],cell:.0085,opt:{ao:.012},cost:1});
+// srst: jemné tahy v jednom směru
+function furTexture(){if(TEX.fur)return TEX.fur;const N=256,c=mkCanvas(N),g=c.getContext('2d'),r=rng(77),n=nfbm(N,6,6,3,78);const I=g.createImageData(N,N);
+ for(let i=0;i<N*N;i++){const v=150+n[i]*50;I.data.set([v,v,v,255],i*4)}g.putImageData(I,0,0);
+ for(let k=0;k<2600;k++){const x=r()*N,y=r()*N,l=3+r()*6,v=r()<.5?90:220;g.strokeStyle=`rgba(${v},${v},${v},.35)`;g.lineWidth=.8;g.beginPath();g.moveTo(x,y);g.lineTo(x+(r()-.5)*1.5,y+l);g.stroke()}
+ return TEX.fur=mkTex(c,1)}
+function animalMat(kind,skinning){const f=furTexture(),deer=kind==='deer';
+ return triplanarMat(new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,skinning}),[
+  {map:f,color:deer?0x9a7048:0x8a7a68,scale:7,rough:1},{map:f,color:0xe8e0d4,scale:7,rough:1},{map:f,color:0x2a2420,scale:10,rough:.5},{map:f,color:0x0a0806,scale:20,rough:.08},{map:f,color:0xd8cdb4,scale:14,rough:.6}],{key:'anim'+(skinning?'S':'R')})}
+const animals=[];
 class Animal{
  constructor(kind,x,y,z){
-  if(!furTex){furTex=mkTex(TEXC.cloth,1);furTex.repeat.set(3,3)}
   const deer=kind==='deer';this.kind=kind;this.pos=new THREE.Vector3(x,y,z);this.vel=new THREE.Vector3();this.w=deer?.32:.14;this.h=deer?1.3:.38;this.onGround=false;this.landV=0;
   this.hp=this.maxHp=deer?50:10;this.dead=false;this.deadT=0;this.flee=0;this.wander=Math.random()*6.28;this.wT=0;this.ph=0;this.graze=0;this.flash=0;
-  const fur=new THREE.MeshLambertMaterial({map:furTex,color:lin(deer?0x8a6440:0x7d6e5c)}),light=new THREE.MeshLambertMaterial({color:lin(0xe6dccb)}),dark=new THREE.MeshLambertMaterial({color:0x1a1410});this.mat=fur;
-  const g=new THREE.Group(),M=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;return o};
-  if(deer){
-   g.add(M(new THREE.SphereGeometry(.3,14,10).scale(1,.9,2),fur,0,.98,0));const neck=new THREE.Group();neck.position.set(0,1.1,.45);neck.rotation.x=-.55;g.add(neck);
-   neck.add(M(new THREE.CylinderGeometry(.08,.12,.55,8).translate(0,.27,0),fur,0,0,0));const head=new THREE.Group();head.position.set(0,.55,0);neck.add(head);
-   head.add(M(new THREE.SphereGeometry(.12,10,8).scale(1,1,1.7),fur,0,0,.08),M(new THREE.SphereGeometry(.035,6,5),dark,0,-.02,.28));
-   for(const s of[-1,1]){head.add(M(new THREE.BoxGeometry(.03,.14,.07),fur,s*.09,.12,-.04));if(Math.random()<.6){const a=M(new THREE.CylinderGeometry(.012,.018,.35,5),light,s*.08,.28,-.05);a.rotation.z=-s*.35;head.add(a);const b=M(new THREE.CylinderGeometry(.01,.012,.16,5),light,s*.14,.36,.02);b.rotation.x=.6;head.add(b)}}
-   g.add(M(new THREE.SphereGeometry(.07,6,5),light,0,1.05,-.58));
-   this.legs=[];for(const[lx,lz]of[[.12,.38],[-.12,.38],[.12,-.38],[-.12,-.38]]){const p=new THREE.Group();p.position.set(lx,.86,lz);p.add(M(new THREE.CylinderGeometry(.045,.03,.86,6).translate(0,-.43,0),fur,0,0,0));g.add(p);this.legs.push(p)}
-   this.neck=neck;
-  }else{
-   g.add(M(new THREE.SphereGeometry(.15,12,9).scale(1,.85,1.3),fur,0,.16,0),M(new THREE.SphereGeometry(.09,10,8),fur,0,.28,.16),M(new THREE.SphereGeometry(.04,6,5),light,0,.2,-.19));
-   for(const s of[-1,1]){const e=M(new THREE.BoxGeometry(.03,.15,.05),fur,s*.04,.42,.13);e.rotation.z=-s*.15;g.add(e)}this.legs=[];
-  }
-  g.traverse(o=>{if(o.isMesh&&o.material===fur)o.material=fur});this.g=g;scene.add(g);
+  const g=new THREE.Group();this.legs=[];
+  if(deer){const mat=this.mat=animalMat(kind,true),Bn=()=>new THREE.Bone();
+   const body=Bn();g.add(body);const nb=Bn();nb.position.set(0,1.1,.4);nb.rotation.x=DEER_NECK0;body.add(nb);const neck=Bn();neck.rotation.x=-.55;nb.add(neck);
+   const head=Bn();head.position.y=.5;neck.add(head);const bones=[body,neck,head],knees=[];
+   for(const[sx,fr]of[[-1,1],[1,1],[-1,0],[1,0]]){const l=Bn();l.position.set(sx*(fr?.105:.115),fr?.95:.92,fr?.34:-.36);body.add(l);this.legs.push(l);bones.push(l)}
+   for(let i=0;i<4;i++){const fr=i<2,k=Bn();k.position.set(0,fr?-.43:-.45,fr?.03:-.11);this.legs[i].add(k);knees.push(k);bones.push(k)}
+   // pořadí kostí musí odpovídat indexům v deerModel: tělo, krk, hlava, 4× horní noha, 4× spodní noha
+   const m=new THREE.SkinnedMesh(SDFQ.get(Math.random()<.45?'deer-stag':'deer-doe'),mat);m.castShadow=true;m.frustumCulled=false;g.add(m);g.updateMatrixWorld(true);m.bind(new THREE.Skeleton(bones));
+   this.neck=neck;this.knees=knees;
+  }else{const mat=this.mat=animalMat(kind,false),m=new THREE.Mesh(SDFQ.get('rabbit'),mat);m.castShadow=true;g.add(m)}
+  this.g=g;scene.add(g);
  }
- remove(){scene.remove(this.g);this.mat.dispose()}
+ remove(){scene.remove(this.g);this.mat.dispose();this.g.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose()})}
 }
 function spawnAnimal(){
  for(let k=0;k<10;k++){const a=Math.random()*6.283,d=35+Math.random()*25,x=P.pos.x+Math.cos(a)*d,z=P.pos.z+Math.sin(a)*d;
@@ -44,6 +85,7 @@ function updAnimals(dt){
   a.g.position.copy(a.pos);if(!deer)a.g.position.y+=Math.abs(Math.sin(a.ph))*.12*Math.min(1,hs);
   if(hs>.2){const ang=Math.atan2(a.vel.x,a.vel.z);let d=ang-a.g.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));a.g.rotation.y+=d*Math.min(1,dt*7)}
   a.legs.forEach((l,j)=>l.rotation.x=Math.sin(a.ph+(j%2?Math.PI:0)+(j>1?Math.PI/2:0))*Math.min(1,hs/2)*.8);
+  if(a.knees)a.knees.forEach((k,j)=>{const r=a.legs[j].rotation.x;k.rotation.x=j<2?Math.max(0,-r)*1.3+.05:-Math.max(0,r)*1.1-.05});
   if(a.neck)a.neck.rotation.x+=((a.graze>0?.9:-.55)-a.neck.rotation.x)*Math.min(1,dt*3);
   a.flash=Math.max(0,a.flash-dt);a.mat.emissive.setRGB(a.flash>0?.5:0,0,0);
  }
