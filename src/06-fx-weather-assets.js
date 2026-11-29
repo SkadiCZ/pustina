@@ -116,7 +116,9 @@ const MSLOTS={car:{n:'Vrak auta',len:4.3,axis:'x'},pistol:{n:'Pistole (v ruce)',
  walker:{n:'Zombík chodec',h:1.76,rig:{sh:[.17,1.41],hip:[.12,.87],knee:[.155,.47],ankle:[.17,.1],tr:[.12,.14]}},walker_lod:{n:'Zombík chodec (zdálky)',h:1.76},
  fat:{n:'Tlustý zombík',h:1.76,rig:{sh:[.22,1.4],hip:[.13,.84],knee:[.17,.46],ankle:[.19,.1],tr:[.2,.24]}},fat_lod:{n:'Tlustý zombík (zdálky)',h:1.76},
  // ruka v prázdné dlani (pěst s rukávem): předloktí po prepGLB míří do +X, pěst v -X, palec +Y, prsty +Z; fist = střed pěsti v souřadnicích paže
- hand:{n:'Ruka (pěst)',len:.3,axis:'x',vm:{fist:[0,-.005,.012]}},
+ // ruka s pistolí v jednom modelu (nahrazuje pistol + SDF ruku): po prepGLB hlaveň v -X; pos = posun v souřadnicích paže, bore = výška osy hlavně
+ handgun:{n:'Ruka s pistolí',len:.2776,axis:'x',vm:{pos:[-.004,-.046,-.017],bore:.08,muzzle:-.156}},
+ hand:{n:'Ruka (pěst)',len:.3,axis:'x',vm:{fist:[0,-.005,.012],grip:[-.008,-.03,.02],tool:[-.4,0,-.12]}},
  // nástroje v ruce: násada míří po otočení do +Y, hlava/ostří dopředu (-Z); `bottom` = konec násady (y), délka `len`
  axe:{n:'Sekera',len:.6,tool:{bottom:-.11}},hammer:{n:'Kladivo',len:.5,tool:{bottom:-.09}},machete:{n:'Mačeta',len:.6,tool:{bottom:-.08}},
  // jelen: přední/zadní noha = [kyčel/rameno, koleno/hlezno, kopyto] (x je pro levou stranu se znaménkem +), krk = kořen krku, hlava = střed hlavy

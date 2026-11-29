@@ -406,8 +406,10 @@ function vmInit(){
   // vlastní pěst s rukávem (assets/models/hand.glb) místo SDF pěsti: otočená předloktím k hráči (+Z), palcem nahoru, střed pěsti na místě SDF pěsti
   if(!left&&GLB.hand){const T=GLB.hand,w=T.clone(true),v=new THREE.Vector3();T.updateMatrixWorld(true);const bx=new THREE.Box3().setFromObject(T),lim=bx.min.x+(bx.max.x-bx.min.x)*.3;let c=new THREE.Vector3(),n=0;
    T.traverse(m=>{if(!m.isMesh)return;const p=m.geometry.attributes.position;for(let i=0;i<p.count;i+=2){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);if(v.x<lim){c.add(v);n++}}});c.divideScalar(n);
-   const g=new THREE.Group();g.add(w);w.position.copy(c).negate();g.rotation.y=-Math.PI/2;g.position.set(...MSLOTS.hand.vm.fist);
-   g.traverse(m=>{if(m.isMesh){VMAT(m.material);m.frustumCulled=false}});g.visible=false;arm.remove(hands.fist);hands.fist=g;arm.add(g)}
+   T.traverse(m=>{if(m.isMesh)VMAT(m.material)});
+   // pěst i pro nástroje: násada prochází středem pěsti (úhel nástroje v MSLOTS.hand.vm.tool, nastavuje updateHeld)
+   for(const[k,at]of[['fist','fist'],['grip','grip']]){const g=new THREE.Group(),w=T.clone(true);g.add(w);w.position.copy(c).negate();g.rotation.y=-Math.PI/2;g.position.set(...MSLOTS.hand.vm[at]);
+    g.traverse(m=>{if(m.isMesh)m.frustumCulled=false});g.visible=false;arm.remove(hands[k]);hands[k]=g;arm.add(g)}}
   arm.userData.hands=hands;return arm};
  const arm=mkArm(false);arm.position.set(.3,-.3,-.45);arm.rotation.set(.1,-.12,0);vm.add(arm);
  const item=new THREE.Group();arm.add(item);
@@ -415,7 +417,8 @@ function vmInit(){
  const mlight=new THREE.PointLight(0xffb060,0,9,2);mlight.position.set(.05,-.05,-.7);camera.add(mlight);
  vmLayer(vm);vmParts={arm,item,left,skin,mlight};setHandPose('fist');
 }
-function setHandPose(k){const A=vmParts.arm.userData;for(const n in A.hands)A.hands[n].visible=n===k;A.sleeve.visible=!(k==='fist'&&GLB.hand)}
+// s vlastními modely: pěst (hand.glb) pro prázdnou ruku i nástroje, ruka s pistolí (handgun.glb) je celá v modelu předmětu
+function setHandPose(k){const A=vmParts.arm.userData,hg=k==='gun'&&GLB.handgun;for(const n in A.hands)A.hands[n].visible=n===k&&!hg;A.sleeve.visible=!((k==='fist'||k==='grip')&&GLB.hand)&&!hg}
 // materiály nástrojů (PBR, odlesky z VM_ENV); dřevo násad je ohlazené s letokruhy, ne kůra
 function woodTex(){if(TEX.woodG)return TEX.woodG;const N=256,c=mkCanvas(N),g=c.getContext('2d'),n=nfbm(N,3,24,3,611),f=nfbm(N,64,4,2,612),I=g.createImageData(N,N);
  for(let i=0;i<N*N;i++){const x=i%N,gr=Math.sin(x*.21+n[i]*9)*.5+.5,v=.78+gr*.16+f[i]*.12;I.data.set([138*v,108*v,78*v,255],i*4)}g.putImageData(I,0,0);return TEX.woodG=mkTex(c,1)}
@@ -464,6 +467,10 @@ function vmModel(id){
   case'hammer':{handle(.45);add(SDFQ.get('hammerHead'),stone(),0,.35,.0);add(lashing(.021,.3,.4,7),fiber(),0,0,0);add(lashing(.046,.33,.37,2,.004),fiber(),0,0,0,Math.PI/2,0,0);break}
   case'pistol':{
    // vlastní model (assets/models/pistol.glb): hlaveň v -Z, závěr nahoře na y≈.1, zadní hrana na z≈.044 (stejně jako procedurální pistole, aby seděl úchop ruky)
+   if(GLB.handgun){const T=GLB.handgun,C=MSLOTS.handgun.vm;if(!T.userData.vm){T.traverse(m=>{if(m.isMesh)VMAT(m.material)});T.userData.vm=1}
+    const w=new THREE.Group(),m=T.clone(true);m.traverse(o=>{if(o.isMesh){o.renderOrder=20;o.frustumCulled=false}});w.add(m);w.rotation.y=-Math.PI/2;w.position.set(...C.pos);g.add(w);
+    const fl=add(new THREE.PlaneGeometry(.14,.14),VMAT(new THREE.MeshBasicMaterial({map:TEX.muzzle||(TEX.muzzle=mkTex(TEXC.muzzle,1)),blending:THREE.AdditiveBlending,side:THREE.DoubleSide})),0,C.bore,C.muzzle-.044);
+    const fl2=add(new THREE.PlaneGeometry(.16,.06),fl.material,0,C.bore,C.muzzle-.054,0,Math.PI/2,0);fl.visible=fl2.visible=false;g.userData.flash=[fl,fl2];break}
    if(GLB.pistol){const tpl=GLB.pistol;if(!tpl.userData.vm){tpl.traverse(m=>{if(m.isMesh)VMAT(m.material)});tpl.userData.vm=1}
     const m=tpl.clone(true),w=new THREE.Group(),P=MSLOTS.pistol.vm;m.traverse(o=>{if(o.isMesh){o.renderOrder=20;o.castShadow=o.receiveShadow=false}});
     w.add(m);w.rotation.y=-Math.PI/2;w.position.set(0,P.top-tpl.userData.size.y,P.z);w.rotation.x=P.rx;g.add(w);
@@ -528,7 +535,7 @@ function vmModel(id){
  return g;
 }
 function updateHeld(){const s=inv[sel],id=s?s.id:0;if(id===heldId)return;heldId=id;const it=vmParts.item;while(it.children.length)it.remove(it.children[0]);vmParts.left.visible=false;bowDraw=0;
- setHandPose(!id?'fist':IT[id].gun?'gun':IT[id].model?'grip':'fist');if(!id)return;const m=vmModel(id);if(IT[id].bow)m.rotation.set(0,0,.12);else if(IT[id].gun)m.rotation.set(0,0,0);else if(IT[id].model){m.rotation.set(-.85,0,-.18);m.position.set(0,-.03,.02)}vmLayer(m);it.add(m)}
+ setHandPose(!id?'fist':IT[id].gun?'gun':IT[id].model?'grip':'fist');if(!id)return;const m=vmModel(id);if(IT[id].bow)m.rotation.set(0,0,.12);else if(IT[id].gun)m.rotation.set(0,0,0);else if(IT[id].model){if(GLB.hand){m.rotation.set(...MSLOTS.hand.vm.tool);m.position.set(...MSLOTS.hand.vm.grip)}else{m.rotation.set(-.85,0,-.18);m.position.set(0,-.03,.02)}}vmLayer(m);it.add(m)}
 function updViewmodel(dt,moving){
  const it=inv[sel]?IT[inv[sel].id]:null,isBow=it&&it.bow,isGun=it&&it.gun;
  for(const m of VM_STD)m.envMapIntensity=hemi.intensity*1.2;

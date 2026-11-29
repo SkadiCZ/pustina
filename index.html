@@ -5212,8 +5212,10 @@ function vmInit(){
   // vlastní pěst s rukávem (assets/models/hand.glb) místo SDF pěsti: otočená předloktím k hráči (+Z), palcem nahoru, střed pěsti na místě SDF pěsti
   if(!left&&GLB.hand){const T=GLB.hand,w=T.clone(true),v=new THREE.Vector3();T.updateMatrixWorld(true);const bx=new THREE.Box3().setFromObject(T),lim=bx.min.x+(bx.max.x-bx.min.x)*.3;let c=new THREE.Vector3(),n=0;
    T.traverse(m=>{if(!m.isMesh)return;const p=m.geometry.attributes.position;for(let i=0;i<p.count;i+=2){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);if(v.x<lim){c.add(v);n++}}});c.divideScalar(n);
-   const g=new THREE.Group();g.add(w);w.position.copy(c).negate();g.rotation.y=-Math.PI/2;g.position.set(...MSLOTS.hand.vm.fist);
-   g.traverse(m=>{if(m.isMesh){VMAT(m.material);m.frustumCulled=false}});g.visible=false;arm.remove(hands.fist);hands.fist=g;arm.add(g)}
+   T.traverse(m=>{if(m.isMesh)VMAT(m.material)});
+   // pěst i pro nástroje: násada prochází středem pěsti (úhel nástroje v MSLOTS.hand.vm.tool, nastavuje updateHeld)
+   for(const[k,at]of[['fist','fist'],['grip','grip']]){const g=new THREE.Group(),w=T.clone(true);g.add(w);w.position.copy(c).negate();g.rotation.y=-Math.PI/2;g.position.set(...MSLOTS.hand.vm[at]);
+    g.traverse(m=>{if(m.isMesh)m.frustumCulled=false});g.visible=false;arm.remove(hands[k]);hands[k]=g;arm.add(g)}}
   arm.userData.hands=hands;return arm};
  const arm=mkArm(false);arm.position.set(.3,-.3,-.45);arm.rotation.set(.1,-.12,0);vm.add(arm);
  const item=new THREE.Group();arm.add(item);
@@ -5221,7 +5223,8 @@ function vmInit(){
  const mlight=new THREE.PointLight(0xffb060,0,9,2);mlight.position.set(.05,-.05,-.7);camera.add(mlight);
  vmLayer(vm);vmParts={arm,item,left,skin,mlight};setHandPose('fist');
 }
-function setHandPose(k){const A=vmParts.arm.userData;for(const n in A.hands)A.hands[n].visible=n===k;A.sleeve.visible=!(k==='fist'&&GLB.hand)}
+// s vlastními modely: pěst (hand.glb) pro prázdnou ruku i nástroje, ruka s pistolí (handgun.glb) je celá v modelu předmětu
+function setHandPose(k){const A=vmParts.arm.userData,hg=k==='gun'&&GLB.handgun;for(const n in A.hands)A.hands[n].visible=n===k&&!hg;A.sleeve.visible=!((k==='fist'||k==='grip')&&GLB.hand)&&!hg}
 // materiály nástrojů (PBR, odlesky z VM_ENV); dřevo násad je ohlazené s letokruhy, ne kůra
 function woodTex(){if(TEX.woodG)return TEX.woodG;const N=256,c=mkCanvas(N),g=c.getContext('2d'),n=nfbm(N,3,24,3,611),f=nfbm(N,64,4,2,612),I=g.createImageData(N,N);
  for(let i=0;i<N*N;i++){const x=i%N,gr=Math.sin(x*.21+n[i]*9)*.5+.5,v=.78+gr*.16+f[i]*.12;I.data.set([138*v,108*v,78*v,255],i*4)}g.putImageData(I,0,0);return TEX.woodG=mkTex(c,1)}
@@ -5270,6 +5273,10 @@ function vmModel(id){
   case'hammer':{handle(.45);add(SDFQ.get('hammerHead'),stone(),0,.35,.0);add(lashing(.021,.3,.4,7),fiber(),0,0,0);add(lashing(.046,.33,.37,2,.004),fiber(),0,0,0,Math.PI/2,0,0);break}
   case'pistol':{
    // vlastní model (assets/models/pistol.glb): hlaveň v -Z, závěr nahoře na y≈.1, zadní hrana na z≈.044 (stejně jako procedurální pistole, aby seděl úchop ruky)
+   if(GLB.handgun){const T=GLB.handgun,C=MSLOTS.handgun.vm;if(!T.userData.vm){T.traverse(m=>{if(m.isMesh)VMAT(m.material)});T.userData.vm=1}
+    const w=new THREE.Group(),m=T.clone(true);m.traverse(o=>{if(o.isMesh){o.renderOrder=20;o.frustumCulled=false}});w.add(m);w.rotation.y=-Math.PI/2;w.position.set(...C.pos);g.add(w);
+    const fl=add(new THREE.PlaneGeometry(.14,.14),VMAT(new THREE.MeshBasicMaterial({map:TEX.muzzle||(TEX.muzzle=mkTex(TEXC.muzzle,1)),blending:THREE.AdditiveBlending,side:THREE.DoubleSide})),0,C.bore,C.muzzle-.044);
+    const fl2=add(new THREE.PlaneGeometry(.16,.06),fl.material,0,C.bore,C.muzzle-.054,0,Math.PI/2,0);fl.visible=fl2.visible=false;g.userData.flash=[fl,fl2];break}
    if(GLB.pistol){const tpl=GLB.pistol;if(!tpl.userData.vm){tpl.traverse(m=>{if(m.isMesh)VMAT(m.material)});tpl.userData.vm=1}
     const m=tpl.clone(true),w=new THREE.Group(),P=MSLOTS.pistol.vm;m.traverse(o=>{if(o.isMesh){o.renderOrder=20;o.castShadow=o.receiveShadow=false}});
     w.add(m);w.rotation.y=-Math.PI/2;w.position.set(0,P.top-tpl.userData.size.y,P.z);w.rotation.x=P.rx;g.add(w);
@@ -5334,7 +5341,7 @@ function vmModel(id){
  return g;
 }
 function updateHeld(){const s=inv[sel],id=s?s.id:0;if(id===heldId)return;heldId=id;const it=vmParts.item;while(it.children.length)it.remove(it.children[0]);vmParts.left.visible=false;bowDraw=0;
- setHandPose(!id?'fist':IT[id].gun?'gun':IT[id].model?'grip':'fist');if(!id)return;const m=vmModel(id);if(IT[id].bow)m.rotation.set(0,0,.12);else if(IT[id].gun)m.rotation.set(0,0,0);else if(IT[id].model){m.rotation.set(-.85,0,-.18);m.position.set(0,-.03,.02)}vmLayer(m);it.add(m)}
+ setHandPose(!id?'fist':IT[id].gun?'gun':IT[id].model?'grip':'fist');if(!id)return;const m=vmModel(id);if(IT[id].bow)m.rotation.set(0,0,.12);else if(IT[id].gun)m.rotation.set(0,0,0);else if(IT[id].model){if(GLB.hand){m.rotation.set(...MSLOTS.hand.vm.tool);m.position.set(...MSLOTS.hand.vm.grip)}else{m.rotation.set(-.85,0,-.18);m.position.set(0,-.03,.02)}}vmLayer(m);it.add(m)}
 function updViewmodel(dt,moving){
  const it=inv[sel]?IT[inv[sel].id]:null,isBow=it&&it.bow,isGun=it&&it.gun;
  for(const m of VM_STD)m.envMapIntensity=hemi.intensity*1.2;
@@ -5612,7 +5619,9 @@ const MSLOTS={car:{n:'Vrak auta',len:4.3,axis:'x'},pistol:{n:'Pistole (v ruce)',
  walker:{n:'Zombík chodec',h:1.76,rig:{sh:[.17,1.41],hip:[.12,.87],knee:[.155,.47],ankle:[.17,.1],tr:[.12,.14]}},walker_lod:{n:'Zombík chodec (zdálky)',h:1.76},
  fat:{n:'Tlustý zombík',h:1.76,rig:{sh:[.22,1.4],hip:[.13,.84],knee:[.17,.46],ankle:[.19,.1],tr:[.2,.24]}},fat_lod:{n:'Tlustý zombík (zdálky)',h:1.76},
  // ruka v prázdné dlani (pěst s rukávem): předloktí po prepGLB míří do +X, pěst v -X, palec +Y, prsty +Z; fist = střed pěsti v souřadnicích paže
- hand:{n:'Ruka (pěst)',len:.3,axis:'x',vm:{fist:[0,-.005,.012]}},
+ // ruka s pistolí v jednom modelu (nahrazuje pistol + SDF ruku): po prepGLB hlaveň v -X; pos = posun v souřadnicích paže, bore = výška osy hlavně
+ handgun:{n:'Ruka s pistolí',len:.2776,axis:'x',vm:{pos:[-.004,-.046,-.017],bore:.08,muzzle:-.156}},
+ hand:{n:'Ruka (pěst)',len:.3,axis:'x',vm:{fist:[0,-.005,.012],grip:[-.008,-.03,.02],tool:[-.4,0,-.12]}},
  // nástroje v ruce: násada míří po otočení do +Y, hlava/ostří dopředu (-Z); `bottom` = konec násady (y), délka `len`
  axe:{n:'Sekera',len:.6,tool:{bottom:-.11}},hammer:{n:'Kladivo',len:.5,tool:{bottom:-.09}},machete:{n:'Mačeta',len:.6,tool:{bottom:-.08}},
  // jelen: přední/zadní noha = [kyčel/rameno, koleno/hlezno, kopyto] (x je pro levou stranu se znaménkem +), krk = kořen krku, hlava = střed hlavy
@@ -5989,10 +5998,10 @@ function newGame(){
   if(worldUsed||!fresh)buildWorld((Math.random()*1e9)|0,null);worldUsed=true;fresh=false;$('#loading').hidden=true;
   for(const z of zombies)z.remove();zombies.length=0;
   P.pos.set(spawn.x,spawn.y,spawn.z);P.vel.set(0,0,0);P.yaw=spawn.yaw;P.pitch=-.05;P.hp=P.st=P.food=P.water=100;P.sick=0;
-  time=.3;day=1;kills=0;wasBlood=false;hordeLeft=0;inv=new Array(36).fill(null);sel=0;gunMag=12;reloadT=0;addItem(122,1);addItem(123,36);addItem(112,1);addItem(105,3);addItem(110,1);addItem(17,2);
+  time=.3;day=1;kills=0;wasBlood=false;hordeLeft=0;inv=new Array(36).fill(null);sel=0;gunMag=3;reloadT=0;addItem(119,1);addItem(122,1);addItem(112,1);addItem(105,3);addItem(110,1);addItem(17,2);
   bed=null;xp=0;lvl=1;pts=0;for(const k in perks)perks[k]=0;for(const a of animals)a.remove();animals.length=0;
-  if(testMode){addItem(2,40);addItem(1,30);addItem(4,10);addItem(119,1);addItem(117,1);addItem(118,40);addItem(120,1);addItem(109,4);addItem(5,1);time=.86;msg('Testovací režim: za chvíli padne noc a přijde horda.','r')}
-  else msg('Máš jen jeden život a pistoli se 48 náboji. Prohledej městečko, než padne tma.');
+  if(testMode){addItem(2,40);addItem(1,30);addItem(4,10);addItem(117,1);addItem(118,40);addItem(120,1);addItem(109,4);addItem(5,1);time=.86;msg('Testovací režim: za chvíli padne noc a přijde horda.','r')}
+  else msg('Máš jen jeden život, mačetu a pistoli se 3 náboji na zkoušku. Prohledej městečko, než padne tma.');
   save();startPlay()},30)}
 function loadSave(s){$('#loading').hidden=false;$('#loading').textContent='Načítám…';
  setTimeout(()=>{if(worldUsed||seed!==s.seed)buildWorld(s.seed,s);worldUsed=true;fresh=false;$('#loading').hidden=true;

@@ -21,7 +21,7 @@
   Hra každých 30 s posílá `/api/beat` (odehraný čas, noci, zabití). Server připíše nejvýš skutečně uplynulý čas (max. 180 s na hlášení)
   a výsledek odmítne, když noci nebo zabití neodpovídají odehranému času (`advance()`). Plná ochrana to není – klient je pořád autorita.
 - Trénink (testovací režim) se do žebříčku nepočítá.
-- Hráč začíná s pistolí (`IT[122]`, zásobník 12) a 48 náboji (`IT[123]`: 12 v zásobníku + 36 v batohu). Stav zásobníku je `gunMag` (ukládá se jako `gm`).
+- Hráč začíná s mačetou v ruce (`IT[119]`, slot 1) a pistolí (`IT[122]`, zásobník 12) se 3 náboji na zkoušku – všechny v zásobníku, v batohu žádné (`IT[123]`). Stav zásobníku je `gunMag` (ukládá se jako `gm`).
 - Procedurální textury mají 512 px (`TX`, `TK` = násobek proti původním 256 px – pixelové rozměry v `genTextures` násob `K`).
 
 ## Mapa modulů
@@ -51,8 +51,8 @@ Při změně generátoru světa nebo formátu uložení zvyš klíč uložení (
   (cíl ~1–2 MB, desítky tisíc trojúhelníků) a ulož do `assets/models/`. Bez meshopt/draco – GLTFLoader (r128) je vložený z `src/vendor/`.
 - Sloty jsou v `MSLOTS` (`06-fx-weather-assets.js`), načítá `loadModels()` při startu do `GLB[slot]` (vycentrovaná a zmenšená šablona).
   Kde model chybí, zůstává procedurální/SDF verze – proto vždy jen `if(GLB.x)…else původní kód`.
-- Hotovo: `car` (vraky aut, `03-render.js`), `pistol` (v ruce, `vmModel`), `axe`/`hammer`/`machete` (nástroje v ruce přes `glbTool()`),
-  `hand` (pěst s rukávem v prázdné ruce, `vmInit`), `walker`/`fat`/`feral` + `*_lod` (zombíci), `deer` + `deer_lod` (jelen).
+- Hotovo: `car` (vraky aut, `03-render.js`), `handgun` (ruka s pistolí v jednom modelu, `vmModel`; `pistol` = záloha bez ruky, soubor není), `axe`/`hammer`/`machete` (nástroje v ruce přes `glbTool()`),
+  `hand` (pěst s rukávem v prázdné ruce i u nástrojů – násada prochází pěstí, `vmInit`/`setHandPose`), `walker`/`fat`/`feral` + `*_lod` (zombíci), `deer` + `deer_lod` (jelen).
 - Meshy postavy nemají kostru: `glbSkinGeo(slot,segs,nb)` dopočítá váhy ke kostem hry z kapslí podle orientačních bodů `rig` v `MSLOTS`
   (zombík: rameno, kyčel, koleno, kotník, poloměry trupu; jelen: nohy, kořen krku, hlava, nos, paroží). Nový model postavy = změř body
   (řezy sítě po zmenšení) a doplň `rig`. Zombíci musí být v A-póze (paže ~35–40° od těla), čelem do +Z. Utržená hlava = `head.scale≈0`.
