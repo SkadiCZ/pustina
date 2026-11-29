@@ -116,6 +116,13 @@ const zDark=new THREE.MeshLambertMaterial({color:0x0c0606}),zHair=[0x1a1612,0x3a
 // oči: zakalené a vlhké; zuřiví mají slabě žhnoucí
 const eyeMatN=new THREE.MeshStandardMaterial({color:lin(0xb8ae94),roughness:.15,emissive:lin(0x2a0604)}),eyeMatF=new THREE.MeshStandardMaterial({color:lin(0xd0a040),roughness:.15,emissive:lin(0x8a3a08)});
 const SHIRTS=[0x5a6a7e,0x7e4a3e,0x6a6a58,0x3e3e46,0x7b7f5a,0x8a3434,0xb0a890,0x4a5a4a],PANTS=[0x2c2d36,0x3a3a34,0x40362c,0x243040];
+// ---- zombík z .glb (Meshy, bez kostry): síť se napojí na stejnou kostru jako SDF zombík (váhy viz glbSkinGeo v 06) ----
+function zGlbGeo(slot,rig){if(ZG.glb&&ZG.glb[slot])return ZG.glb[slot];ZG.glb=ZG.glb||{};const V=(x,y,z)=>new THREE.Vector3(x,y,z),ca=Math.sin(ZA),cb=Math.cos(ZA),S=[];
+ S.push([0,V(-.1,.93,0),V(.1,.93,0),rig.tr[0]],[1,V(0,1.0,0),V(0,1.36,0),rig.tr[1]],[2,V(0,1.43,0),V(0,1.52,.01),.05],[3,V(0,1.58,.02),V(0,1.68,0),.1]);
+ for(const sx of[-1,1]){const Sh=V(sx*rig.sh[0],rig.sh[1],0),d=V(sx*ca,-cb,0),E=Sh.clone().addScaledVector(d,.3),W=E.clone().addScaledVector(d,.42),bs=sx<0?4:6,bh=sx<0?8:10;
+  S.push([bs,Sh,E,.05],[bs+1,E,W,.04]);
+  const H=V(sx*rig.hip[0],rig.hip[1],0),K=V(sx*rig.knee[0],rig.knee[1],.01),A=V(sx*rig.ankle[0],rig.ankle[1],0);S.push([bh,H,K,.08],[bh+1,K,A,.055],[bh+1,V(sx*rig.ankle[0],.05,-.06),V(sx*rig.ankle[0],.05,.13),.05])}
+ return ZG.glb[slot]=glbSkinGeo(slot,S,12)}
 class Zombie{
  constructor(x,y,z,kind){
   if(!ZG)zgeo();
@@ -125,26 +132,29 @@ class Zombie{
   const r=Math.random,skinC=new THREE.Color().setHSL(.13+r()*.1,.1+r()*.12,.5+r()*.16);
   const cols=[skinC,feral?0x4a4038:SHIRTS[r()*SHIRTS.length|0],PANTS[r()*PANTS.length|0],zHair[r()*zHair.length|0]];
   // tělo (skinning) a pevné části (hlava, ruce) potřebují v r128 oddělené materiály
-  const mat=zMat(...cols,true),matR=zMat(...cols,false);this.skin=mat;this.shirt=matR;
+  const glb=!!(GLB[kind]&&MSLOTS[kind]&&MSLOTS[kind].rig),rig=glb&&MSLOTS[kind].rig;this.glb=glb;
+  let mat,matR;if(glb){const G=zGlbGeo(kind,rig);mat=G.mat.clone();mat.skinning=true;mat.color.setHSL(0,0,.86+r()*.18);matR=mat}else{mat=zMat(...cols,true);matR=zMat(...cols,false)}this.skin=mat;this.shirt=matR;
   // kosti ve stejné hierarchii jako dřív (animace v updZombies se nemění)
   const Bn=()=>new THREE.Bone(),root=new THREE.Group(),hips=Bn();hips.position.y=.93;
   const spine=Bn();spine.position.y=.06;hips.add(spine);const neck=Bn();neck.position.y=.52;spine.add(neck);const head=Bn();head.position.y=-.02;neck.add(head);
   const sw=fat?.27:.21,arms=[],legs=[],bones=[hips,spine,neck,head];
-  for(const sx of[-1,1]){const sh=Bn();sh.position.set(sx*sw,.45,0);spine.add(sh);const el=Bn();el.position.y=-.3;sh.add(el);bones.push(sh,el);arms.push({sh,el,sx})}
-  for(const sx of[-1,1]){const hp=Bn();hp.position.set(sx*.095,-.01,0);hips.add(hp);const kn=Bn();kn.position.y=-.45;hp.add(kn);bones.push(hp,kn);legs.push({hp,kn})}
+  // .glb model má vlastní proporce: ramena a kyčle podle orientačních bodů (hips .93 a spine .99 zůstávají kvůli animaci)
+  for(const sx of[-1,1]){const sh=Bn();if(glb)sh.position.set(sx*rig.sh[0],rig.sh[1]-.99,0);else sh.position.set(sx*sw,.45,0);spine.add(sh);const el=Bn();el.position.y=-.3;sh.add(el);bones.push(sh,el);arms.push({sh,el,sx})}
+  for(const sx of[-1,1]){const hp=Bn();if(glb)hp.position.set(sx*rig.hip[0],rig.hip[1]-.93,0);else hp.position.set(sx*.095,-.01,0);hips.add(hp);const kn=Bn();kn.position.y=glb?rig.knee[1]-rig.hip[1]:-.45;hp.add(kn);bones.push(hp,kn);legs.push({hp,kn})}
   for(const a of arms)a.sh.rotation.z=a.sx*ZA;// klidová póza modelu
   const mk=g=>{const m=new THREE.SkinnedMesh(g,mat);m.castShadow=true;m.frustumCulled=false;return m};
-  const body=mk(ZG.body[kind]),lod=mk(ZG.lod[kind]);root.add(hips,body,lod);root.updateMatrixWorld(true);
+  const body=mk(glb?zGlbGeo(kind).geo:ZG.body[kind]),lod=mk(glb?(GLB[kind+'_lod']?zGlbGeo(kind+'_lod',rig).geo:zGlbGeo(kind).geo):ZG.lod[kind]);root.add(hips,body,lod);root.updateMatrixWorld(true);
   const skel=new THREE.Skeleton(bones);body.bind(skel);lod.bind(skel);lod.visible=false;
   for(const a of arms)a.sh.rotation.z=0;
-  const hv=feral?'feral':'walker',hm=new THREE.Mesh(ZG.head[hv],matR);hm.castShadow=true;head.add(hm);head.rotation.z=this.tilt;
-  const em=feral?eyeMatF:eyeMatN;for(const sx of[-.036,.036]){const e=new THREE.Mesh(ZG.eye,em);e.position.set(sx,.135,.093);head.add(e)}
-  const hands=[];for(const a of arms){const h=new THREE.Mesh(a.sx<0?ZG.handL:ZG.handR,matR);h.castShadow=true;a.el.add(h);hands.push(h)}
+  const hv=feral?'feral':'walker',hands=[];let hm=null;head.rotation.z=this.tilt;
+  if(!glb){hm=new THREE.Mesh(ZG.head[hv],matR);hm.castShadow=true;head.add(hm);
+   const em=feral?eyeMatF:eyeMatN;for(const sx of[-.036,.036]){const e=new THREE.Mesh(ZG.eye,em);e.position.set(sx,.135,.093);head.add(e)}
+   for(const a of arms){const h=new THREE.Mesh(a.sx<0?ZG.handL:ZG.handR,matR);h.castShadow=true;a.el.add(h);hands.push(h)}}
   const sc=fat?1.04:.93+r()*.12;root.scale.setScalar(sc);this.h=1.8*sc;
   Object.assign(this,{g:root,hips,spine,head,neck,arms,legs,body,lod,hm,hv,hands});scene.add(root);
  }
  // vzdálení zombíci se kreslí hrubší sítí
- lodUpdate(d){const far=d>22;if(this.lod.visible!==far){this.lod.visible=far;this.body.visible=!far;this.hm.geometry=(far?ZG.headL:ZG.head)[this.hv];for(const h of this.hands)h.visible=!far}}
+ lodUpdate(d){const far=d>22;if(this.lod.visible!==far){this.lod.visible=far;this.body.visible=!far;if(this.hm)this.hm.geometry=(far?ZG.headL:ZG.head)[this.hv];for(const h of this.hands)h.visible=!far}}
  remove(){scene.remove(this.g);this.skin.dispose();this.shirt.dispose();this.body.skeleton.dispose()}
 }
 function isNight(){const h=time*24;return h>=22||h<6}
@@ -262,7 +272,7 @@ function updZombies(dt){
   if(d<.6&&d>1e-4&&Math.abs(A.pos.y-Bz.pos.y)<1.5){const p=(.6-d)/2/d;A.vel.x-=dx*p*6;A.vel.z-=dz*p*6;Bz.vel.x+=dx*p*6;Bz.vel.z+=dz*p*6}}
 }
 let kills=0;
-function killZombie(z,head){z.dead=true;z.deadT=0;sfx('flesh');kills++;if(head)run.heads++;addXP((z.kind==='fat'?55:z.kind==='feral'?45:28)+day*2+(head?8:0));if(head){z.head.visible=false;burstAt(z.pos.x,z.pos.y+1.65,z.pos.z,[110,10,10],16)}
+function killZombie(z,head){z.dead=true;z.deadT=0;sfx('flesh');kills++;if(head)run.heads++;addXP((z.kind==='fat'?55:z.kind==='feral'?45:28)+day*2+(head?8:0));if(head){if(z.glb)z.head.scale.setScalar(.001);else z.head.visible=false;burstAt(z.pos.x,z.pos.y+1.65,z.pos.z,[110,10,10],16)}
  if(Math.random()<.55)give(106,1);if(Math.random()<.2)give(102,2);if(z.kind==='feral'&&Math.random()<.35)give(104,1);if(z.kind==='fat'&&Math.random()<.5)give(113,1)}
 function hitZombie(z,dmg,part,dir,kb=4){
  const head=part==='head';const d=dmg*(head?2.4:1);z.hp-=d;z.flash=.15;z.vel.x+=dir.x*kb;z.vel.z+=dir.z*kb;if(kb>2)z.vel.y=2.2;z.swing=0;
@@ -392,14 +402,20 @@ function vmInit(){
  const mk=(g,m)=>{const o=new THREE.Mesh(g,m);o.frustumCulled=false;return o};
  const mkArm=left=>{const arm=new THREE.Group(),hands={};
   for(const k of left?['gripL']:['gun','grip','fist']){hands[k]=mk(VM_GEO[k],skin);hands[k].visible=false;arm.add(hands[k])}
-  arm.add(mk(VM_GEO[left?'sleeveL':'sleeve'],cloth));arm.userData.hands=hands;return arm};
+  const sl=mk(VM_GEO[left?'sleeveL':'sleeve'],cloth);arm.add(sl);arm.userData.sleeve=sl;
+  // vlastní pěst s rukávem (assets/models/hand.glb) místo SDF pěsti: otočená předloktím k hráči (+Z), palcem nahoru, střed pěsti na místě SDF pěsti
+  if(!left&&GLB.hand){const T=GLB.hand,w=T.clone(true),v=new THREE.Vector3();T.updateMatrixWorld(true);const bx=new THREE.Box3().setFromObject(T),lim=bx.min.x+(bx.max.x-bx.min.x)*.3;let c=new THREE.Vector3(),n=0;
+   T.traverse(m=>{if(!m.isMesh)return;const p=m.geometry.attributes.position;for(let i=0;i<p.count;i+=2){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);if(v.x<lim){c.add(v);n++}}});c.divideScalar(n);
+   const g=new THREE.Group();g.add(w);w.position.copy(c).negate();g.rotation.y=-Math.PI/2;g.position.set(...MSLOTS.hand.vm.fist);
+   g.traverse(m=>{if(m.isMesh){VMAT(m.material);m.frustumCulled=false}});g.visible=false;arm.remove(hands.fist);hands.fist=g;arm.add(g)}
+  arm.userData.hands=hands;return arm};
  const arm=mkArm(false);arm.position.set(.3,-.3,-.45);arm.rotation.set(.1,-.12,0);vm.add(arm);
  const item=new THREE.Group();arm.add(item);
  const left=mkArm(true);left.position.set(-.28,-.32,-.5);left.rotation.set(.1,.25,0);left.userData.hands.gripL.visible=true;left.visible=false;vm.add(left);
  const mlight=new THREE.PointLight(0xffb060,0,9,2);mlight.position.set(.05,-.05,-.7);camera.add(mlight);
  vmLayer(vm);vmParts={arm,item,left,skin,mlight};setHandPose('fist');
 }
-function setHandPose(k){for(const n in vmParts.arm.userData.hands)vmParts.arm.userData.hands[n].visible=n===k}
+function setHandPose(k){const A=vmParts.arm.userData;for(const n in A.hands)A.hands[n].visible=n===k;A.sleeve.visible=!(k==='fist'&&GLB.hand)}
 // materiály nástrojů (PBR, odlesky z VM_ENV); dřevo násad je ohlazené s letokruhy, ne kůra
 function woodTex(){if(TEX.woodG)return TEX.woodG;const N=256,c=mkCanvas(N),g=c.getContext('2d'),n=nfbm(N,3,24,3,611),f=nfbm(N,64,4,2,612),I=g.createImageData(N,N);
  for(let i=0;i<N*N;i++){const x=i%N,gr=Math.sin(x*.21+n[i]*9)*.5+.5,v=.78+gr*.16+f[i]*.12;I.data.set([138*v,108*v,78*v,255],i*4)}g.putImageData(I,0,0);return TEX.woodG=mkTex(c,1)}
@@ -431,6 +447,9 @@ function gunWearTex(){if(TEX.gunW)return TEX.gunW;const N=512,r=rng(901),n=nfbm(
 function vmModel(id){
  const g=new THREE.Group(),it=IT[id],add=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.renderOrder=20;g.add(m);return m};
  const handle=(l)=>{const pr=[[.001,-l*.2],[.02,-l*.2],[.023,-l*.17],[.0185,-l*.1],[.0175,l*.4],[.016,l*.82],[.001,l*.83]].map(([r,y])=>new THREE.Vector2(r,y));return add(new THREE.LatheGeometry(pr,14),wood(),0,0,0)};
+ // vlastní model nástroje (assets/models/<model>.glb)
+ if(it.model&&GLB[it.model]&&MSLOTS[it.model].tool){const T=glbTool(it.model);if(!T.userData.vm){T.traverse(m=>{if(m.isMesh){VMAT(m.material);m.castShadow=m.receiveShadow=false}});T.userData.vm=1}
+  const m=T.clone(true);m.traverse(o=>{if(o.isMesh)o.renderOrder=20});g.add(m);return g}
  switch(it.model){
   // tvary čepelí: obrys v rovině (z,y), vytažení do tloušťky v ose x
   case'axe':{handle(.55);add(SDFQ.get('axeHead'),stone(),0,.42,.004);add(lashing(.021,.37,.47,7),fiber(),0,0,0);add(lashing(.024,.4,.44,3,.0038),fiber(),0,0,0,0,1,0);break}
@@ -444,6 +463,12 @@ function vmModel(id){
    for(const sd of[-1,1]){const c=new THREE.ConeGeometry(.015,.06,7);add(c,metal(),0,.355,sd*.225,sd*-2.2,0,0)}add(new THREE.BoxGeometry(.04,.05,.05),metal(),0,.42,0);break}
   case'hammer':{handle(.45);add(SDFQ.get('hammerHead'),stone(),0,.35,.0);add(lashing(.021,.3,.4,7),fiber(),0,0,0);add(lashing(.046,.33,.37,2,.004),fiber(),0,0,0,Math.PI/2,0,0);break}
   case'pistol':{
+   // vlastní model (assets/models/pistol.glb): hlaveň v -Z, závěr nahoře na y≈.1, zadní hrana na z≈.044 (stejně jako procedurální pistole, aby seděl úchop ruky)
+   if(GLB.pistol){const tpl=GLB.pistol;if(!tpl.userData.vm){tpl.traverse(m=>{if(m.isMesh)VMAT(m.material)});tpl.userData.vm=1}
+    const m=tpl.clone(true),w=new THREE.Group(),P=MSLOTS.pistol.vm;m.traverse(o=>{if(o.isMesh){o.renderOrder=20;o.castShadow=o.receiveShadow=false}});
+    w.add(m);w.rotation.y=-Math.PI/2;w.position.set(0,P.top-tpl.userData.size.y,P.z);w.rotation.x=P.rx;g.add(w);
+    const fl=add(new THREE.PlaneGeometry(.14,.14),VMAT(new THREE.MeshBasicMaterial({map:TEX.muzzle||(TEX.muzzle=mkTex(TEXC.muzzle,1)),blending:THREE.AdditiveBlending,side:THREE.DoubleSide})),0,P.bore,P.z-.105-.044);
+    const fl2=add(new THREE.PlaneGeometry(.16,.06),fl.material,0,P.bore,P.z-.105-.054,0,Math.PI/2,0);fl.visible=fl2.visible=false;g.userData.flash=[fl,fl2];break}
    // Obecná polymerová pistole (bez značky). Profily jsou v rovině (z,y), z<0 je vpřed; osa hlavně y≈.083.
    const wt=gunWearTex(),steel=VMAT(new THREE.MeshStandardMaterial({map:wt.c,roughnessMap:wt.r,metalnessMap:wt.m,color:0xffffff,metalness:1,roughness:1})),
     poly=VMAT(new THREE.MeshStandardMaterial({map:wt.p,color:0xffffff,metalness:0,roughness:.6,bumpMap:wt.pb,bumpScale:.00025})),

@@ -51,7 +51,11 @@ Při změně generátoru světa nebo formátu uložení zvyš klíč uložení (
   (cíl ~1–2 MB, desítky tisíc trojúhelníků) a ulož do `assets/models/`. Bez meshopt/draco – GLTFLoader (r128) je vložený z `src/vendor/`.
 - Sloty jsou v `MSLOTS` (`06-fx-weather-assets.js`), načítá `loadModels()` při startu do `GLB[slot]` (vycentrovaná a zmenšená šablona).
   Kde model chybí, zůstává procedurální/SDF verze – proto vždy jen `if(GLB.x)…else původní kód`.
-- Hotovo: `car` (vraky aut v `03-render.js`).
+- Hotovo: `car` (vraky aut, `03-render.js`), `pistol` (v ruce, `vmModel`), `axe`/`hammer`/`machete` (nástroje v ruce přes `glbTool()`),
+  `hand` (pěst s rukávem v prázdné ruce, `vmInit`), `walker`/`fat`/`feral` + `*_lod` (zombíci), `deer` + `deer_lod` (jelen).
+- Meshy postavy nemají kostru: `glbSkinGeo(slot,segs,nb)` dopočítá váhy ke kostem hry z kapslí podle orientačních bodů `rig` v `MSLOTS`
+  (zombík: rameno, kyčel, koleno, kotník, poloměry trupu; jelen: nohy, kořen krku, hlava, nos, paroží). Nový model postavy = změř body
+  (řezy sítě po zmenšení) a doplň `rig`. Zombíci musí být v A-póze (paže ~35–40° od těla), čelem do +Z. Utržená hlava = `head.scale≈0`.
 
 ## Spolupráce s Gemini CLI
 Gemini CLI je nainstalované (`gemini`). Používej ho jako **druhého člena týmu** pro tyto věci:

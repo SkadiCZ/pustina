@@ -109,20 +109,48 @@ async function loadFolder(){if(location.protocol==='file:')return;const ft=(u)=>
 async function loadCustom(){try{await loadFolder()}catch(e){}try{const all=await Promise.race([idbAll(),new Promise((_,rej)=>setTimeout(()=>rej('t'),2500))]);
  for(const k in all){const v=all[k];if(k.startsWith('t:')){try{const bm=await createImageBitmap(v);const c=mkCanvas(512),g=c.getContext('2d');g.drawImage(bm,0,0,512,512);CUSTOM.tex[k.slice(2)]=c}catch(e){}}else if(k.startsWith('s:'))CUSTOM.snd[k.slice(2)]=v}}catch(e){}}
 /* vlastní 3D modely: assets/models/<slot>.glb (např. z Meshy, zmenšené přes tools/optimize_glb.sh). Chybí-li soubor, zůstane procedurální model.
-   Model se při načtení vycentruje (střed v X/Z, spodek na y=0) a zmenší tak, aby delší vodorovný rozměr byl `len` metrů.
+   Model se při načtení vycentruje (střed v X/Z, spodek na y=0) a zmenší na výšku `h` nebo delší vodorovný rozměr `len` (metry).
    `axis:'x'` = delší strana modelu má po úpravě ležet v ose X (případně se otočí o 90°). Použití: GLB.car → šablona (Group), kopie přes glbClone(). */
-const MSLOTS={car:{n:'Vrak auta',len:4.3,axis:'x'}};
+// len = delší vodorovný rozměr, h = výška (m). rig = orientační body modelu po zmenšení (x od středu, y od země) pro automatické vážení kostí.
+const MSLOTS={car:{n:'Vrak auta',len:4.3,axis:'x'},pistol:{n:'Pistole (v ruce)',len:.212,axis:'x',vm:{top:.101,z:-.05,bore:.081,rx:0}},
+ walker:{n:'Zombík chodec',h:1.76,rig:{sh:[.17,1.41],hip:[.12,.87],knee:[.155,.47],ankle:[.17,.1],tr:[.12,.14]}},walker_lod:{n:'Zombík chodec (zdálky)',h:1.76},
+ fat:{n:'Tlustý zombík',h:1.76,rig:{sh:[.22,1.4],hip:[.13,.84],knee:[.17,.46],ankle:[.19,.1],tr:[.2,.24]}},fat_lod:{n:'Tlustý zombík (zdálky)',h:1.76},
+ // ruka v prázdné dlani (pěst s rukávem): předloktí po prepGLB míří do +X, pěst v -X, palec +Y, prsty +Z; fist = střed pěsti v souřadnicích paže
+ hand:{n:'Ruka (pěst)',len:.3,axis:'x',vm:{fist:[0,-.005,.012]}},
+ // nástroje v ruce: násada míří po otočení do +Y, hlava/ostří dopředu (-Z); `bottom` = konec násady (y), délka `len`
+ axe:{n:'Sekera',len:.6,tool:{bottom:-.11}},hammer:{n:'Kladivo',len:.5,tool:{bottom:-.09}},machete:{n:'Mačeta',len:.6,tool:{bottom:-.08}},
+ // jelen: přední/zadní noha = [kyčel/rameno, koleno/hlezno, kopyto] (x je pro levou stranu se znaménkem +), krk = kořen krku, hlava = střed hlavy
+ deer:{n:'Jelen',len:1.9,rig:{fl:[[.095,.89,.2],[.083,.475,.19],[.083,.036,.2]],bl:[[.13,.89,-.59],[.12,.45,-.83],[.13,.036,-.77]],neck:[0,1.01,.36],head:[0,1.31,.71],nose:[0,1.15,.92],body:[[0,.84,-.74],[0,.87,.26],.22],antler:[0,1.72,.6]}},deer_lod:{n:'Jelen (zdálky)',len:1.9},
+ feral:{n:'Zuřivý zombík',h:1.76,rig:{sh:[.15,1.4],hip:[.11,.76],knee:[.16,.44],ankle:[.2,.1],tr:[.1,.12]}},feral_lod:{n:'Zuřivý zombík (zdálky)',h:1.76}};
 const GLB={};
 function prepGLB(root,o){root.updateMatrixWorld(true);let box=new THREE.Box3().setFromObject(root);const sz=box.getSize(new THREE.Vector3());
  const wrap=new THREE.Group();wrap.add(root);if(o.axis==='x'&&sz.z>sz.x){root.rotation.y=Math.PI/2;wrap.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(wrap);box.getSize(sz)}
- const k=o.len/Math.max(sz.x,sz.z),c=box.getCenter(new THREE.Vector3());root.scale.multiplyScalar(k);root.position.set(-c.x*k,-box.min.y*k,-c.z*k);
+ const k=o.h?o.h/sz.y:o.len/Math.max(sz.x,sz.z),c=box.getCenter(new THREE.Vector3());root.scale.multiplyScalar(k);root.position.set(-c.x*k,-box.min.y*k,-c.z*k);
  const aniso=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  wrap.traverse(m=>{if(!m.isMesh)return;m.castShadow=m.receiveShadow=true;const mt=m.material;if(mt){for(const t of['map','normalMap','roughnessMap','metalnessMap','aoMap'])if(mt[t])mt[t].anisotropy=aniso}});
  wrap.userData.size=new THREE.Vector3(sz.x*k,sz.y*k,sz.z*k);return wrap}
 // kopie šablony: sdílí geometrii; `tint` = vlastní kopie materiálu se změněnou barvou (vrací se v userData.mats kvůli dispose)
 function glbClone(tpl,tint){const g=tpl.clone(true);g.userData.mats=[];if(tint)g.traverse(m=>{if(m.isMesh){m.material=m.material.clone();m.material.color.copy(tint);g.userData.mats.push(m.material)}});return g}
-async function loadModels(){if(location.protocol==='file:'||!THREE.GLTFLoader)return;const ld=new THREE.GLTFLoader();
- await Promise.race([Promise.all(Object.keys(MSLOTS).map(k=>new Promise(res=>ld.load(`assets/models/${k}.glb`,g=>{try{GLB[k]=prepGLB(g.scene,MSLOTS[k])}catch(e){console.warn('model',k,e)}res()},undefined,()=>res())))),
+// Napojení statické .glb sítě na kostru: segs = [[kost, bod A, bod B, poloměr], …] v souřadnicích šablony (po prepGLB).
+// Vrchol dostane váhy podle vzdálenosti od povrchu kapslí (exp. pokles, nejbližší 4 kosti). Vrací {geo (se skinIndex/skinWeight), mat}.
+function glbSkinGeo(slot,segs,nb){const tpl=GLB[slot];let mesh=null;tpl.updateMatrixWorld(true);tpl.traverse(m=>{if(m.isMesh&&!mesh)mesh=m});
+ const g=mesh.geometry.clone();g.applyMatrix4(mesh.matrixWorld);const P=g.attributes.position,n=P.count,si=new Uint16Array(n*4),sw=new Float32Array(n*4),v=new THREE.Vector3(),ab=new THREE.Vector3(),av=new THREE.Vector3(),best=new Float32Array(nb);
+ for(let i=0;i<n;i++){v.fromBufferAttribute(P,i);best.fill(1e9);
+  for(const[b,a,c,r]of segs){ab.subVectors(c,a);av.subVectors(v,a);const t=clamp(av.dot(ab)/ab.lengthSq(),0,1);const d=av.addScaledVector(ab,-t).length()-r;if(d<best[b])best[b]=d}
+  const ord=[...best.keys()].sort((a,b)=>best[a]-best[b]).slice(0,4),d0=best[ord[0]];let sum=0;const w=ord.map(b=>{const x=Math.exp(-(best[b]-d0)/.018);sum+=x;return x});
+  for(let k=0;k<4;k++){si[i*4+k]=ord[k];sw[i*4+k]=w[k]/sum}}
+ g.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));g.computeBoundingSphere();return{geo:g,mat:mesh.material}}
+// nástroj z .glb do ruky: model leží po prepGLB podél X hlavou v -X a ostřím v -Y → otočit (hlava nahoru, ostří dopředu),
+// osa násady = střed spodní čtvrtiny modelu, konec násady na `bottom`. Šablona se vytvoří jednou, do ruky jde kopie.
+const GLBTOOL={};
+function glbTool(slot){const T=GLB[slot];if(GLBTOOL[slot])return GLBTOOL[slot];const c=MSLOTS[slot].tool;
+ const inner=new THREE.Group(),outer=new THREE.Group();inner.add(T);inner.rotation.z=-Math.PI/2;outer.add(inner);outer.rotation.y=-Math.PI/2;outer.updateMatrixWorld(true);
+ const box=new THREE.Box3().setFromObject(outer),h=box.max.y-box.min.y,lim=box.min.y+h*.25,v=new THREE.Vector3();let sx=0,sz=0,n=0;
+ outer.traverse(m=>{if(!m.isMesh)return;const p=m.geometry.attributes.position;for(let i=0;i<p.count;i+=3){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);if(v.y<lim){sx+=v.x;sz+=v.z;n++}}});
+ const w=new THREE.Group();w.add(outer);outer.position.set(-sx/n,c.bottom-box.min.y,-sz/n);return GLBTOOL[slot]=w}
+async function loadModels(){if(location.protocol==='file:'||!THREE.GLTFLoader)return;const ld=new THREE.GLTFLoader(),ks=Object.keys(MSLOTS),el=$('#loading');let done=0;
+ const tick=()=>{done++;if(el)el.textContent=`Načítám modely… ${done}/${ks.length}`};
+ await Promise.race([Promise.all(ks.map(k=>new Promise(res=>ld.load(`assets/models/${k}.glb`,g=>{try{GLB[k]=prepGLB(g.scene,MSLOTS[k])}catch(e){console.warn('model',k,e)}tick();res()},undefined,()=>{tick();res()})))),
   new Promise(r=>setTimeout(r,20000))]);console.log('modely (glb):',Object.keys(GLB).join(', ')||'žádné')}
 // Volá se PŘED genTextures(): vlastní textura „zamkne" svůj slot, takže procedurální generátor ji nepřepíše
 // a odvozené textury (dveře a kostra z prken, skříňka z podlahy) vzniknou už z vlastního obrázku.
