@@ -12,6 +12,7 @@ const ORDER = [
   '05-animals-xp-map.js',    // zvěř, zkušenosti a dovednosti, mapa, atmosféra
   '06-fx-weather-assets.js', // PBR materiály, post-processing, počasí, krev, vlastní textury/zvuky
   '07-game.js',              // zvuk, inventář, interakce, čas, HUD, ovládání, ukládání, hlavní smyčka
+  '08-build.js',             // stavění ve stylu Wardogs: tábor, kolo staveb, náhled, staveniště, rozebírání
 ];
 function build() {
   const head = fs.readFileSync(path.join(SRC, 'head.html'), 'utf8');

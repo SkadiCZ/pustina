@@ -173,7 +173,7 @@ function spawnZombie(kind,minD=24,maxD=38){
   if(seenByPlayer(x,y+1.6,z)||seenByPlayer(x,y+.9,z))continue;
   zombies.push(new Zombie(x,y+.02,z,kind));return true}return false}
 const blockDmg=new Map();
-function damageBlock(x,y,z,amt){let b=B(x,y,z);if(!b)return;if(b===DOORT){y--;b=B(x,y,z);if(b!==DOOR)return}crackDirty=true;const i=bi(x,y,z);const d=(blockDmg.get(i)||0)+amt;
+function damageBlock(x,y,z,amt){let b=B(x,y,z);if(!b)return;if(b===DOORT){y--;b=B(x,y,z);if(b!==DOOR)return}crackDirty=true;const i=bi(x,y,z);const d=(blockDmg.get(i)||0)+amt;if(state==='play')buildDamaged(x,y,z,b,i,d);
  if(d>=BLK[b].hp){setBlock(x,y,z,0);burstAt(x+.5,y+.5,z+.5,b===GLASS?[180,200,210]:[120,110,100],14);sfx(b===GLASS?'glass':'break',vol3(x+.5,y+.5,z+.5))}else blockDmg.set(i,d)}
 const vol3=(x,y,z)=>1/(1+Math.hypot(P.pos.x-x,P.pos.y-y,P.pos.z-z)/6);
 let shake=0;
@@ -185,11 +185,13 @@ function digTerrain(gx,gy,gz){if(gy<=1)return 0;const i=gi(gx,gy,gz);if(dens[i]<
 // Dijkstra od hráče přes sloupce XZ v okruhu NAV_R. Cena je čas v sekundách: chůze + prokousání bloků (podle zbývajících HP)
 // + kopání terénu u strmých stěn. Zombíci jdou po klesající ceně, takže obcházejí zdi a útočí na nejslabší místo obrany (jako v 7DTD).
 const NAV_R=40,NAV_N=NAV_R*2+1,NAV_C=NAV_N*NAV_N,NAV_WALK=.28,NAV_DPS=1.3,NAV_JUMP=1.05;
-const nav={ox:0,oz:0,gen:0,ready:false,t:0,ms:0,stamp:new Int32Array(NAV_C),closed:new Int32Array(NAV_C),g:new Float32Array(NAV_C),ex:new Float32Array(NAV_C),dist:new Float32Array(NAV_C),
- hi:new Int32Array(NAV_C*8+8),hk:new Float32Array(NAV_C*8+8),hn:0};
+// dvě pole: nav = cesta k hráči, navC = cesta ke stavebnímu táboru (pro zombíky, kteří v noci jdou po táboře)
+const mkNav=()=>({ox:0,oz:0,gen:0,ready:false,t:0,ms:0,stamp:new Int32Array(NAV_C),closed:new Int32Array(NAV_C),g:new Float32Array(NAV_C),ex:new Float32Array(NAV_C),dist:new Float32Array(NAV_C),
+ hi:new Int32Array(NAV_C*8+8),hk:new Float32Array(NAV_C*8+8),hn:0});
+const nav=mkNav(),navC=mkNav();
 const NAV_D=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
-function navPush(i,k){let n=nav.hn++;const H=nav.hi,K=nav.hk;while(n>0){const p=(n-1)>>1;if(K[p]<=k)break;H[n]=H[p];K[n]=K[p];n=p}H[n]=i;K[n]=k}
-function navPop(){const H=nav.hi,K=nav.hk,top=H[0];const n=--nav.hn;if(n>0){const i=H[n],k=K[n];let j=0;for(;;){let c=2*j+1;if(c>=n)break;if(c+1<n&&K[c+1]<K[c])c++;if(K[c]>=k)break;H[j]=H[c];K[j]=K[c];j=c}H[j]=i;K[j]=k}return top}
+function navPush(N_,i,k){let n=N_.hn++;const H=N_.hi,K=N_.hk;while(n>0){const p=(n-1)>>1;if(K[p]<=k)break;H[n]=H[p];K[n]=K[p];n=p}H[n]=i;K[n]=k}
+function navPop(N_){const H=N_.hi,K=N_.hk,top=H[0];const n=--N_.hn;if(n>0){const i=H[n],k=K[n];let j=0;for(;;){let c=2*j+1;if(c>=n)break;if(c+1<n&&K[c+1]<K[c])c++;if(K[c]>=k)break;H[j]=H[c];K[j]=K[c];j=c}H[j]=i;K[j]=k}return top}
 // výška, na které zombík v daném sloupci stojí: terén + podlahy/schody, na které stačí vykročit
 function navGround(x,z,y0){const cx=x+.5,cz=z+.5;let y=clamp(Math.floor(y0),1,WH-2),lo,hi;
  if(densAt(cx,y,cz)>0){while(y<WH-1&&densAt(cx,y,cz)>0)y++;lo=y-1;hi=y}else{while(y>0&&densAt(cx,y,cz)<=0)y--;lo=y;hi=y+1}
@@ -208,48 +210,56 @@ function navExtra(x,z,g){if(objSolid(x+.5,g+.6,z+.5)||objSolid(x+.5,g+1.4,z+.5))
 // výška země se cachuje po sloupcích; maže ji markTerrain (kopání, stavění terénu) a setBlock
 const navGC=new Float32Array(WX*WZ).fill(NaN),navGY=new Float32Array(WX*WZ);
 function navInvalidate(x,z){for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const cx=x+dx,cz=z+dz;if(cx>=0&&cz>=0&&cx<WX&&cz<WZ)navGC[cz*WX+cx]=NaN}}
-function navReset(){navGC.fill(NaN);nav.ready=false}
-function navTouch(i){if(nav.stamp[i]===nav.gen)return;nav.stamp[i]=nav.gen;nav.dist[i]=Infinity;
- const x=nav.ox+i%NAV_N,z=nav.oz+((i/NAV_N)|0);if(x<1||z<1||x>=WX-1||z>=WZ-1){nav.g[i]=0;nav.ex[i]=Infinity;return}
- const ci=z*WX+x;let g=navGC[ci];if(g!==g||Math.abs(navGY[ci]-nav.refY)>4){g=navGround(x,z,nav.refY+4);navGC[ci]=g;navGY[ci]=nav.refY}nav.g[i]=g;nav.ex[i]=navExtra(x,z,g)}
+function navReset(){navGC.fill(NaN);nav.ready=false;navC.ready=false}
+function navTouch(N_,i){if(N_.stamp[i]===N_.gen)return;N_.stamp[i]=N_.gen;N_.dist[i]=Infinity;
+ const x=N_.ox+i%NAV_N,z=N_.oz+((i/NAV_N)|0);if(x<1||z<1||x>=WX-1||z>=WZ-1){N_.g[i]=0;N_.ex[i]=Infinity;return}
+ const ci=z*WX+x;let g=navGC[ci];if(g!==g||Math.abs(navGY[ci]-N_.refY)>4){g=navGround(x,z,N_.refY+4);navGC[ci]=g;navGY[ci]=N_.refY}N_.g[i]=g;N_.ex[i]=navExtra(x,z,g)}
 const navClimb=dh=>dh>NAV_JUMP?(dh-.8)*4:0;
-function navEdge(v,u,diag){return(diag?NAV_WALK*1.414:NAV_WALK)+nav.ex[u]+navClimb(nav.g[u]-nav.g[v])}
-function navBuild(){const t0=performance.now(),N=NAV_N;
- nav.ox=Math.floor(P.pos.x)-NAV_R;nav.oz=Math.floor(P.pos.z)-NAV_R;nav.refY=P.pos.y;nav.gen++;nav.hn=0;
- const s=NAV_R*N+NAV_R;navTouch(s);nav.ex[s]=0;nav.dist[s]=0;navPush(s,0);
- while(nav.hn){const u=navPop();if(nav.closed[u]===nav.gen)continue;nav.closed[u]=nav.gen;const ux=u%N,uz=(u/N)|0,du=nav.dist[u];
-  for(let k=0;k<8;k++){const vx=ux+NAV_D[k][0],vz=uz+NAV_D[k][1];if(vx<0||vz<0||vx>=N||vz>=N)continue;const v=vz*N+vx;navTouch(v);if(nav.closed[v]===nav.gen)continue;
-   const diag=k>=4;if(diag){const a=uz*N+vx,b=vz*N+ux;navTouch(a);navTouch(b);if(!(nav.ex[a]<.01&&nav.ex[b]<.01))continue}
-   const c=du+navEdge(v,u,diag);if(c<nav.dist[v]){nav.dist[v]=c;navPush(v,c)}}}
- nav.ready=true;nav.ms=performance.now()-t0}
+function navEdge(N_,v,u,diag){return(diag?NAV_WALK*1.414:NAV_WALK)+N_.ex[u]+navClimb(N_.g[u]-N_.g[v])}
+// N_ = pole (nav/navC), zdroj (sx,sy,sz) – hráč nebo tábor
+function navBuild(N_=nav,sx=P.pos.x,sy=P.pos.y,sz=P.pos.z){const t0=performance.now(),N=NAV_N;
+ N_.ox=Math.floor(sx)-NAV_R;N_.oz=Math.floor(sz)-NAV_R;N_.refY=sy;N_.gen++;N_.hn=0;
+ const s=NAV_R*N+NAV_R;navTouch(N_,s);N_.ex[s]=0;N_.dist[s]=0;navPush(N_,s,0);
+ while(N_.hn){const u=navPop(N_);if(N_.closed[u]===N_.gen)continue;N_.closed[u]=N_.gen;const ux=u%N,uz=(u/N)|0,du=N_.dist[u];
+  for(let k=0;k<8;k++){const vx=ux+NAV_D[k][0],vz=uz+NAV_D[k][1];if(vx<0||vz<0||vx>=N||vz>=N)continue;const v=vz*N+vx;navTouch(N_,v);if(N_.closed[v]===N_.gen)continue;
+   const diag=k>=4;if(diag){const a=uz*N+vx,b=vz*N+ux;navTouch(N_,a);navTouch(N_,b);if(!(N_.ex[a]<.01&&N_.ex[b]<.01))continue}
+   const c=du+navEdge(N_,v,u,diag);if(c<N_.dist[v]){N_.dist[v]=c;navPush(N_,v,c)}}}
+ N_.ready=true;N_.ms=performance.now()-t0}
 // směr pro zombíka: k sousedovi s nejnižší cenou; v otevřeném terénu (cena ≈ přímá vzdálenost) rovnou na hráče
 const navOut=[0,0];
-function navDir(z){if(!nav.ready)return null;const N=NAV_N,lx=Math.floor(z.pos.x)-nav.ox,lz=Math.floor(z.pos.z)-nav.oz;
- if(lx<0||lz<0||lx>=N||lz>=N)return null;const v=lz*N+lx;if(nav.stamp[v]!==nav.gen)return null;const dv=nav.dist[v];if(!(dv<1e9)||dv===0)return null;
+function navDir(z,N_=nav){if(!N_.ready)return null;const N=NAV_N,lx=Math.floor(z.pos.x)-N_.ox,lz=Math.floor(z.pos.z)-N_.oz;
+ if(lx<0||lz<0||lx>=N||lz>=N)return null;const v=lz*N+lx;if(N_.stamp[v]!==N_.gen)return null;const dv=N_.dist[v];if(!(dv<1e9)||dv===0)return null;
  if(dv<=Math.hypot(lx-NAV_R,lz-NAV_R)*NAV_WALK*1.09+.3)return null;
  let best=-1,bc=Infinity;
- for(let k=0;k<8;k++){const ux=lx+NAV_D[k][0],uz=lz+NAV_D[k][1];if(ux<0||uz<0||ux>=N||uz>=N)continue;const u=uz*N+ux;if(nav.stamp[u]!==nav.gen||!(nav.dist[u]<1e9))continue;
-  const diag=k>=4;if(diag){const a=lz*N+ux,b=uz*N+lx;if(nav.stamp[a]!==nav.gen||nav.stamp[b]!==nav.gen||!(nav.ex[a]<.01&&nav.ex[b]<.01))continue}
-  const c=nav.dist[u]+navEdge(v,u,diag);if(c<bc){bc=c;best=u}}
- if(best<0)return null;const tx=nav.ox+best%N+.5-z.pos.x,tz=nav.oz+((best/N)|0)+.5-z.pos.z,l=Math.hypot(tx,tz)||1;navOut[0]=tx/l;navOut[1]=tz/l;return navOut}
+ for(let k=0;k<8;k++){const ux=lx+NAV_D[k][0],uz=lz+NAV_D[k][1];if(ux<0||uz<0||ux>=N||uz>=N)continue;const u=uz*N+ux;if(N_.stamp[u]!==N_.gen||!(N_.dist[u]<1e9))continue;
+  const diag=k>=4;if(diag){const a=lz*N+ux,b=uz*N+lx;if(N_.stamp[a]!==N_.gen||N_.stamp[b]!==N_.gen||!(N_.ex[a]<.01&&N_.ex[b]<.01))continue}
+  const c=N_.dist[u]+navEdge(N_,v,u,diag);if(c<bc){bc=c;best=u}}
+ if(best<0)return null;const tx=N_.ox+best%N+.5-z.pos.x,tz=N_.oz+((best/N)|0)+.5-z.pos.z,l=Math.hypot(tx,tz)||1;navOut[0]=tx/l;navOut[1]=tz/l;return navOut}
 function updZombies(dt){
  const night=isNight(),bm=bloodNow(),tnow=performance.now()/1000;
  nav.t-=dt;if(nav.t<=0&&state==='play'&&zombies.some(z=>!z.dead)){nav.t=.5;navBuild()}
+ // nájezd na tábor: v noci u tábora jde část zombíků po táboře; jejich pole navC se staví mezi stavbami pole k hráči
+ const raid=campRaid(),pRaid=bm?.5:.35;if(raid){navC.t-=dt;if(!navC.ready||navC.t<=0&&nav.t>.12&&nav.t<.38){navC.t=.5;navBuild(navC,camp.x+.5,camp.y+.5,camp.z+.5)}}
  for(let i=zombies.length-1;i>=0;i--){
   const z=zombies[i];
   if(z.dead){z.deadT+=dt;const f=Math.min(1,z.deadT*2.2);z.g.rotation.x=-f*1.45;z.g.position.y=z.pos.y+Math.sin(f*Math.PI)*.15-Math.max(0,z.deadT-7)*.3;if(z.deadT>9){z.remove();zombies.splice(i,1)}continue}
-  const dx=P.pos.x-z.pos.x,dz=P.pos.z-z.pos.z,dy=P.pos.y-z.pos.y,dist=Math.hypot(dx,dz)||.001;
+  if(!raid)z.goal=0;else if(!z.goal)z.goal=Math.random()<pRaid?2:1;
+  let dx=P.pos.x-z.pos.x,dz=P.pos.z-z.pos.z,dy=P.pos.y-z.pos.y;const dist=Math.hypot(dx,dz)||.001;
   z.lodUpdate(dist);
+  const toCamp=z.goal===2&&raid&&!!camp&&dist>4;// jde po táboře, dokud mu hráč nevleze do cesty
+  if(toCamp){dx=camp.x+.5-z.pos.x;dz=camp.z+.5-z.pos.z;dy=camp.y-z.pos.y}const tdist=toCamp?Math.hypot(dx,dz)||.001:dist;
   if(dist>80&&!bm){z.remove();zombies.splice(i,1);continue}
-  const chase=state==='play'&&(bm||(night?dist<55:dist<18)||z.hp<z.maxHp||(noiseT>0&&z.pos.distanceTo(noisePos)<noiseR));
+  const chase=state==='play'&&(toCamp||bm||(night?dist<55:dist<18)||z.hp<z.maxHp||(noiseT>0&&z.pos.distanceTo(noisePos)<noiseR));
   const run=chase&&(bm||night||z.kind==='feral')&&z.kind!=='fat';
   let spd=(run?(bm?4.4:4.0):1.25)*z.spd;
   const fx=Math.floor(z.pos.x),fz=Math.floor(z.pos.z),fy=Math.floor(z.pos.y+.1);
   if(B(fx,fy,fz)===SPIKES){spd*=.4;z.hp-=22*dt;damageBlock(fx,fy,fz,dt*1.3);z.flash=.05;if(z.hp<=0){killZombie(z);continue}}
+  else if(B(fx,fy,fz)===WIRE){spd*=.25;z.tangle=.7;z.hp-=12*dt;damageBlock(fx,fy,fz,dt*.6);z.flash=.04;if(z.hp<=0){killZombie(z);continue}}
+  else if(z.tangle>0){z.tangle-=dt;spd*=.55}// zamotaný v drátu ještě chvíli kulhá
   let dirx,dirz;
-  if(chase){const nd=dist>2.5?navDir(z):null;if(nd){dirx=nd[0];dirz=nd[1]}else{dirx=dx/dist;dirz=dz/dist}if(z.side){const s=z.side>0?1:-1;const nx=dirx*.3-dirz*s,nz=dirz*.3+dirx*s,l=Math.hypot(nx,nz);dirx=nx/l;dirz=nz/l;z.side-=Math.sign(z.side)*dt;if(Math.abs(z.side)<.05)z.side=0}}
+  if(chase){const nd=tdist>2.5?navDir(z,toCamp?navC:nav):null;if(nd){dirx=nd[0];dirz=nd[1]}else{dirx=dx/tdist;dirz=dz/tdist}if(z.side){const s=z.side>0?1:-1;const nx=dirx*.3-dirz*s,nz=dirz*.3+dirx*s,l=Math.hypot(nx,nz);dirx=nx/l;dirz=nz/l;z.side-=Math.sign(z.side)*dt;if(Math.abs(z.side)<.05)z.side=0}}
   else{z.wT-=dt;if(z.wT<=0){z.wander+=Math.random()*2-1;z.wT=2+Math.random()*4}dirx=Math.cos(z.wander);dirz=Math.sin(z.wander);spd*=.4}
-  const near=chase&&dist<1.05&&Math.abs(dy)<1.6;
+  const near=chase&&!toCamp&&dist<1.05&&Math.abs(dy)<1.6;
   const tv=near?0:spd,k=1-Math.exp(-7*dt);
   z.vel.x+=(dirx*tv-z.vel.x)*k;z.vel.z+=(dirz*tv-z.vel.z)*k;z.vel.y-=26*dt;if(z.vel.y<-40)z.vel.y=-40;
   if(z.inWater){z.vel.y=Math.max(z.vel.y,1.5);z.vel.x*=.97;z.vel.z*=.97}

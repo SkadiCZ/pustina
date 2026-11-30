@@ -104,6 +104,11 @@ function makeWater(){const t=mkTex(TEXC.waterBump,24,false);
 const BMESH={},BSET={},bDirty=new Set();
 const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpS=new THREE.Vector3(),tmpP=new THREE.Vector3(),tmpE=new THREE.Euler();
 let spikeGeo;
+// ostnatý drát: spirála (concertina) podél osy x na dvou kolících
+function wireGeo(){class Hx extends THREE.Curve{getPoint(t,o=new THREE.Vector3()){const a=t*Math.PI*2*9;return o.set(t*1.02-.51,.33+Math.sin(a)*.29,Math.cos(a)*.3+Math.sin(t*40)*.015)}}
+ const list=[new THREE.TubeGeometry(new Hx(),220,.011,4,false)];for(const x of[-.42,.42]){const p=new THREE.BoxGeometry(.035,.75,.035);p.translate(x,.33,0);list.push(p)}
+ for(let k=0;k<26;k++){const a=k/26*Math.PI*2*9,t=k/26,b=new THREE.BoxGeometry(.05,.008,.008);b.rotateY(k*1.3);b.translate(t*1.02-.51,.33+Math.sin(a)*.29,Math.cos(a)*.3);list.push(b)}
+ return mergeGeos(list)}
 function blockMesh(t){
  if(BMESH[t])return BMESH[t];const b=BLK[t];let g,mat;
  if(b.kind==='door'||b.kind==='doortop'){g=new THREE.BoxGeometry(.01,.01,.01);mat=new THREE.MeshBasicMaterial({visible:false})}
@@ -113,6 +118,7 @@ function blockMesh(t){
  else if(b.h){g=new THREE.BoxGeometry(1.04,b.h,1.04);g.translate(0,(b.h-1)/2,0);mat=std(b.tex)}
  else if(b.cutout){g=new THREE.BoxGeometry(1,1,1);mat=std(b.tex,{mat:{alphaTest:.5,side:THREE.DoubleSide}})}
  else if(b.kind==='spikes'){g=spikeGeo;mat=new THREE.MeshLambertMaterial({map:mkTex(TEXC.bark,1)})}
+ else if(b.kind==='wire'){g=wireGeo();mat=new THREE.MeshStandardMaterial({color:0x8a857c,metalness:.6,roughness:.5})}
  else if(b.kind==='fire'){g=fireGeo;mat=new THREE.MeshLambertMaterial({map:mkTex(TEXC.rock,1)})}
  else{const s=b.size||1;g=new THREE.BoxGeometry(s,s,s);if(s<1)g.translate(0,(s-1)/2,0);const tx=mkTex(TEXC[b.tex],1);
   mat=b.glass?new THREE.MeshStandardMaterial({map:tx,transparent:true,depthWrite:false,side:THREE.DoubleSide,roughness:.1,metalness:.1}):std(b.tex)}
@@ -120,7 +126,7 @@ function blockMesh(t){
 function rebuildBlocks(t){
  let m=blockMesh(t);const set=BSET[t];
  if(set.size>m.instanceMatrix.count){scene.remove(m);m.dispose();const cap=Math.ceil(set.size*1.5)+32;const nm=new THREE.InstancedMesh(m.geometry,m.material,cap);nm.frustumCulled=false;nm.castShadow=m.castShadow;nm.receiveShadow=true;nm.renderOrder=m.renderOrder;scene.add(nm);BMESH[t]=m=nm}
- const kd=BLK[t].kind,flat=kd!=='cube';let i=0;for(const k of set){const x=k%WX,z=((k/WX)|0)%WZ,y=(k/(WX*WZ))|0;tmpM.makeTranslation(x+.5,y+.5,z+.5);if(flat){tmpM.makeRotationY(kd==='bedroll'?0:(k*1.7)%6.28);tmpM.setPosition(x+.5,cellFloor(x,y,z),z+.5)}m.setMatrixAt(i++,tmpM)}
+ const kd=BLK[t].kind,flat=kd!=='cube';let i=0;for(const k of set){const x=k%WX,z=((k/WX)|0)%WZ,y=(k/(WX*WZ))|0;tmpM.makeTranslation(x+.5,y+.5,z+.5);if(flat){tmpM.makeRotationY(kd==='bedroll'?0:kd==='wire'?(B(x+1,y,z)===WIRE||B(x-1,y,z)===WIRE?0:Math.PI/2):(k*1.7)%6.28);tmpM.setPosition(x+.5,cellFloor(x,y,z),z+.5)}m.setMatrixAt(i++,tmpM)}
  m.count=i;m.instanceMatrix.needsUpdate=true;
 }
 function cellFloor(x,y,z){const b=B(x,y-1,z);if(b&&BLK[b].solid)return y-1+(BLK[b].h||1);if(densAt(x+.5,y+.02,z+.5)<=0)return y;let lo=y,hi=y+1;for(let k=0;k<7;k++){const m=(lo+hi)/2;if(densAt(x+.5,m,z+.5)>0)lo=m;else hi=m}return hi}
@@ -146,7 +152,8 @@ function setBlock(x,y,z,t,meta){
  if(old){BSET[old].delete(i);bDirty.add(old);fires.delete(i);torches.delete(i);if(old===DOOR){doors.delete(i);doorDirty=true;if(B(x,y+1,z)===DOORT)setBlock(x,y+1,z,0)}if(old===DOORT&&B(x,y-1,z)===DOOR)setBlock(x,y-1,z,0)}
  blk[i]=t;blkMods.set(i,t);if(blockDmg.delete(i))crackDirty=true;
  if(t){blockMesh(t);BSET[t].add(i);bDirty.add(t);if(t===FIRE)fires.add(i);if(t===TORCH)torches.add(i);if(t===DOOR){doors.set(i,meta||{rot:0,open:false});doorDirty=true}}
- if(!t||!BLK[t].solid||BLK[t].h){const a=B(x,y+1,z);if(a===SPIKES||a===FIRE||a===TORCH||a===BEDROLL||a===TRASH)setBlock(x,y+1,z,0)}
+ if(!t||!BLK[t].solid||BLK[t].h){const a=B(x,y+1,z);if(a===SPIKES||a===FIRE||a===TORCH||a===BEDROLL||a===TRASH||a===WIRE)setBlock(x,y+1,z,0)}
+ if(old===CAMP)campRemoved(i);if(t===WIRE||old===WIRE){bDirty.add(WIRE)}
  if(t)killTuft(x,z,y);
 }
 

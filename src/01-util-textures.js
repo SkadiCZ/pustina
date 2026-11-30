@@ -239,4 +239,34 @@ function genTextures(){
   const n=nfbm(S,4,4,6,251);TEXC.cloud=paint(S,(x,y,i)=>{const a=smooth(.48,.78,n[i]);return[255,255,255,a*230]})}
  {// spací pytel
   const n=nfbm(S,4,4,4,261);TEXC.bedroll=paint(S,(x,y,i)=>{let v=n[i];let col=[70+v*40,84+v*40,52+v*24];if(y%(32*K)<3*K)col=col.map(q=>q*.6);return col})}
+ {// pytle s pískem: řady oblých pytlů z pytloviny, špína a zaprášené spáry
+  const n=nfbm(S,6,6,4,271),m=nfbm(S,10,10,3,272),r=rng(273),rows=4,rh=S/rows,bw=S/2,J=[];for(let k=0;k<rows*2;k++)J.push([(r()-.5)*.08,(r()-.5)*18]);
+  TEXC.sandbag=paint(S,(x,y,i)=>{const row=Math.floor(y/rh),off=row%2?bw/2:0,xx=(x+off)%S,col=Math.floor(xx/bw),j=J[row*2+col];
+   const u=(xx-col*bw)/bw*2-1,v=(y-row*rh)/rh*2-1+j[0],q=Math.pow(Math.pow(Math.abs(u),3.2)+Math.pow(Math.abs(v),2.4),1/3),sh=clamp(1.08-q*q*.95,0,1);
+   const wv=((x/(2*K)|0)+(y/(2*K)|0))%2?7:-7,base=mix3([118,100,68],[156,136,96],n[i]);let c=base.map(t=>t*(.28+.72*sh)+wv+j[1]);
+   c=mix3(c,[96,82,60],smooth(.55,.8,m[i])*.5);if(Math.abs(u)<.06&&v<-.55)c=c.map(t=>t*.7);return c})}
+ {// palisáda: svislé kmeny s kůrou, stínem mezi kmeny a zašpičatělými konci
+  const n=nfbm(S,40,3,3,281),m=nfbm(S,5,5,3,282),logs=4,lw=S/logs,r=rng(283),L=[];for(let k=0;k<logs;k++)L.push([.85+r()*.3,r()*20]);
+  TEXC.palis=paint(S,(x,y,i)=>{const lg=Math.floor(x/lw),u=(x-lg*lw)/lw*2-1,l=L[lg],cyl=Math.sqrt(Math.max(0,1-u*u));
+   if(cyl<.18)return[22,18,14];let v=(40+n[i]*60+l[1])*l[0];let c=[v*1.12,v*.9,v*.68].map(t=>t*(.35+.65*cyl));
+   c=mix3(c,[86,84,70],smooth(.6,.82,m[i])*.4);if(((y+lg*37*K)%(170*K))<5*K)c=c.map(t=>t*.55);return c})}
+ {// gabion: kameny za drátěnou sítí, rám z ocelových prutů
+  const vo=voronoi(S,9,291,.9),n=nfbm(S,8,8,4,292),r=rng(293),SC=vo.P.map(()=>[88+r()*60,r()*.12]);
+  const c=paint(S,(x,y,i)=>{const e=vo.e[i],s=SC[vo.id[i]];if(e<3*K)return[30,28,26];let v=s[0]+(n[i]-.5)*40;const sh=clamp(e/(14*K),0,1);v*=.55+.45*sh;return[v*(1+s[1]),v,v*(.92-s[1])]});
+  const g=c.getContext('2d'),st=S/8;g.lineCap='round';
+  for(let k=0;k<=8;k++){for(const[w,col]of[[5*K,'rgba(20,20,20,.55)'],[2.6*K,'#a7aaa8']]){g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(k*st,0);g.lineTo(k*st,S);g.moveTo(0,k*st);g.lineTo(S,k*st);g.stroke()}}
+  for(const[w,col]of[[16*K,'rgba(20,20,20,.6)'],[10*K,'#8d918f']]){g.strokeStyle=col;g.lineWidth=w;g.strokeRect(0,0,S,S)}
+  streaks(g,S,rng(294),6,[120,70,30],.35,4,12);TEXC.gabion=c}
+ {// tábor: bedna potažená olivovou plachtou se špinavými popruhy a nápisem
+  const n=nfbm(S,5,5,4,301),f=nfbm(S,96,96,1,302),m=nfbm(S,8,8,3,303);
+  const c=paint(S,(x,y,i)=>{const tw=((x+y)/(2*K)|0)%2?6:-6;let col=mix3([66,72,44],[98,104,66],n[i]).map(q=>q+tw+(f[i]-.5)*12);col=mix3(col,[70,58,40],smooth(.6,.82,m[i])*.55);return col});
+  const g=c.getContext('2d');g.fillStyle='rgba(26,24,18,.9)';g.fillRect(S*.22,0,16*K,S);g.fillRect(S*.72,0,16*K,S);g.fillRect(0,S*.12,S,10*K);g.fillRect(0,S*.84,S,10*K);
+  g.fillStyle='#8d918f';for(const x of[S*.22,S*.72])for(const y of[S*.12,S*.84])g.fillRect(x-3*K,y-3*K,22*K,16*K);
+  g.fillStyle='rgba(225,215,180,.75)';g.font=`bold ${46*K}px 'Black Ops One',sans-serif`;g.textAlign='center';g.fillText('TÁBOR',S/2,S/2+16*K);TEXC.camp=c}
+ {// lešení (staveniště): ocelové trubky se žlutými pruhy, zbytek průhledný
+  const c=mkCanvas(),g=c.getContext('2d'),t=9*K,e=14*K;
+  const tube=(x0,y0,x1,y1)=>{for(const[w,col]of[[t+4*K,'rgba(15,15,15,.9)'],[t,'#7d8284'],[t*.35,'#b8bcbc']]){g.strokeStyle=col;g.lineWidth=w;g.lineCap='butt';g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke()}};
+  tube(e,0,e,S);tube(S-e,0,S-e,S);tube(0,e,S,e);tube(0,S-e,S,S-e);tube(e,S-e,S-e,e);
+  g.save();g.beginPath();g.rect(0,S*.46,S,S*.08);g.clip();for(let k=-S;k<S*2;k+=26*K){g.fillStyle='#d8b02a';g.beginPath();g.moveTo(k,S*.46);g.lineTo(k+13*K,S*.46);g.lineTo(k+13*K-S*.08,S*.54);g.lineTo(k-S*.08,S*.54);g.fill()}g.restore();
+  g.fillStyle='#d8b02a';for(const[x,y]of[[e,e],[S-e,e],[e,S-e],[S-e,S-e]]){g.beginPath();g.arc(x,y,t*.9,0,6.3);g.fill()}TEXC.scaff=c}
 }
