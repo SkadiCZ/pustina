@@ -6154,10 +6154,10 @@ function newGame(){
   if(worldUsed||!fresh)buildWorld((Math.random()*1e9)|0,null);worldUsed=true;fresh=false;$('#loading').hidden=true;
   for(const z of zombies)z.remove();zombies.length=0;
   P.pos.set(spawn.x,spawn.y,spawn.z);P.vel.set(0,0,0);P.yaw=spawn.yaw;P.pitch=-.05;P.hp=P.st=P.food=P.water=100;P.sick=0;
-  time=.3;day=1;kills=0;wasBlood=false;hordeLeft=0;inv=new Array(36).fill(null);sel=0;gunMag=3;reloadT=0;addItem(119,1);addItem(122,1);addItem(112,1);addItem(105,3);addItem(110,1);addItem(17,2);
+  time=.3;day=1;kills=0;wasBlood=false;hordeLeft=0;inv=new Array(36).fill(null);sel=0;gunMag=3;reloadT=0;addItem(119,1);addItem(122,1);addItem(121,1);addItem(112,1);addItem(105,3);addItem(110,1);addItem(17,2);
   bed=null;buildLoad(null);xp=0;lvl=1;pts=0;for(const k in perks)perks[k]=0;for(const a of animals)a.remove();animals.length=0;
   if(testMode){addItem(2,40);addItem(1,30);addItem(4,10);addItem(117,1);addItem(118,40);addItem(120,1);addItem(109,4);addItem(5,1);time=.86;msg('Testovací režim: za chvíli padne noc a přijde horda.','r')}
-  else msg('Máš jen jeden život, mačetu a pistoli se 3 náboji na zkoušku. Prohledej městečko, než padne tma.');
+  else msg('Máš jen jeden život, mačetu, kamenné kladivo a pistoli se 3 náboji na zkoušku. Prohledej městečko, než padne tma. S kladivem v ruce otevře Q kolo staveb.');
   save();startPlay()},30)}
 function loadSave(s){$('#loading').hidden=false;$('#loading').textContent='Načítám…';
  setTimeout(()=>{if(worldUsed||seed!==s.seed)buildWorld(s.seed,s);worldUsed=true;fresh=false;$('#loading').hidden=true;

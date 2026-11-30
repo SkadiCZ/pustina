@@ -21,7 +21,7 @@
   Hra každých 30 s posílá `/api/beat` (odehraný čas, noci, zabití). Server připíše nejvýš skutečně uplynulý čas (max. 180 s na hlášení)
   a výsledek odmítne, když noci nebo zabití neodpovídají odehranému času (`advance()`). Plná ochrana to není – klient je pořád autorita.
 - Trénink (testovací režim) se do žebříčku nepočítá.
-- Hráč začíná s mačetou v ruce (`IT[119]`, slot 1) a pistolí (`IT[122]`, zásobník 12) se 3 náboji na zkoušku – všechny v zásobníku, v batohu žádné (`IT[123]`). Stav zásobníku je `gunMag` (ukládá se jako `gm`).
+- Hráč začíná s mačetou v ruce (`IT[119]`, slot 1), pistolí (`IT[122]`, slot 2, zásobník 12) a kamenným kladivem (`IT[121]`, slot 3) se 3 náboji na zkoušku – všechny v zásobníku, v batohu žádné (`IT[123]`). Stav zásobníku je `gunMag` (ukládá se jako `gm`).
 - Procedurální textury mají 512 px (`TX`, `TK` = násobek proti původním 256 px – pixelové rozměry v `genTextures` násob `K`).
 
 ## Mapa modulů
