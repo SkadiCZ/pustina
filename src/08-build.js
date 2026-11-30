@@ -62,8 +62,12 @@ function ghostPlan(){const pf=PREFABS[buildSel];if(!pf)return null;
  let F=DIRS[r],R=[-F[1],F[0]];const w=pf.w;let sx=ax-R[0]*(w>>1),sz=az-R[1]*(w>>1),base=colBase(ax,az,ay);
  if(base===null)return{ok:false,why:'Tady stavět nejde',cells:[]};
  // přichycení na konec sousední zdi ve stejné ose (stavby navazují)
- let best=1.7;for(const b of builds.values()){if(Math.abs(b.y-base)>1||Math.abs(b.sx-sx)+Math.abs(b.sz-sz)>12)continue;if(b.R[0]!==R[0]&&b.R[0]!==-R[0]||b.R[1]!==R[1]&&b.R[1]!==-R[1])continue;
-  const bw=PREFABS[b.pf].w,RR=b.R;for(const[cx,cz]of[[b.sx+RR[0]*bw,b.sz+RR[1]*bw],[b.sx-RR[0]*w,b.sz-RR[1]*w]]){const d=Math.hypot(cx-sx,cz-sz);if(d<best){best=d;sx=cx;sz=cz;base=b.y;R=RR;F=[RR[1],-RR[0]]}}}
+ // ve stejné ose navazuje za konec; kolmo začíná vedle krajního bloku a tvoří roh do L
+ let best=1.7;const R0=R;for(const b of builds.values()){if(Math.abs(b.y-base)>1||Math.abs(b.sx-sx)+Math.abs(b.sz-sz)>12)continue;
+  const bw=PREFABS[b.pf].w,RR=b.R,par=Math.abs(RR[0])===Math.abs(R0[0]);let socks;
+  if(par)socks=[[b.sx+RR[0]*bw,b.sz+RR[1]*bw,RR],[b.sx-RR[0]*w,b.sz-RR[1]*w,RR]];
+  else{socks=[];for(const[ex,ez]of[[b.sx,b.sz],[b.sx+RR[0]*(bw-1),b.sz+RR[1]*(bw-1)]])socks.push([ex+R0[0],ez+R0[1],R0],[ex-R0[0]*w,ez-R0[1]*w,R0])}
+  for(const[cx,cz,r2]of socks){const d=Math.hypot(cx-sx,cz-sz);if(d<best){best=d;sx=cx;sz=cz;base=b.y;R=r2;F=[r2[1],-r2[0]]}}}
  const cells=[];let why='';const fill=pf.cells[0][3];
  for(let lx=0;lx<w&&!why;lx++){const cx=sx+R[0]*lx,cz=sz+R[1]*lx,cb=colBase(cx,cz,base);if(cb===null){why='Překáží terén, strom nebo jiný blok';break}
   let y0=base;if(pf.follow){if(Math.abs(cb-base)>2){why='Moc strmý svah';break}y0=cb}
@@ -150,7 +154,7 @@ function buildTxt(s){if(s!==lastBuildTxt){lastBuildTxt=s;const e=$('#build');e.i
 function updGhost(){
  pruneT-=1/60;if(pruneT<=0){pruneT=3;for(const[id,b]of builds)if(!b.c.some(c=>liveCell(c[0],c[1])))builds.delete(id)}
  const it=held();if(state!=='play'||invOpen||wheelOpen||!it||!it.hammer){hideGhost();buildTxt(it&&it.hammer&&!invOpen?lastBuildTxt:'');return}
- const zone=camp?(campIn(P.pos.x,P.pos.y,P.pos.z)?' · <i class="ok">v zóně tábora</i>':' · mimo zónu tábora'):'';
+ const ch=campHp(),zone=camp?(campIn(P.pos.x,P.pos.y,P.pos.z)?' · <i class="ok">v zóně tábora</i>':' · mimo zónu tábora')+(ch<100?` · <i class="no">tábor ${ch} %</i>`:''):'';
  if(buildSel==='rozebrat'){const b=buildAt(pick(3.2,false));if(b)drawGhost(b.c.filter(c=>liveCell(c[0],c[1])).map(c=>[...bkey(c[0]),c[1]===DOORT?DOOR:c[1]]),0xd8423a);else hideGhost();
   buildTxt(`<b>Rozebrat stavbu</b> · drž pravé tlačítko na stavbě · Q kolo staveb${zone}`);return}
  const pl=ghostPlan();if(pl&&siteAt(pick(3.2,false))){hideGhost();buildTxt(`<b>${esc(PREFABS[buildSel].n)}</b> · levým tlačítkem dostav staveniště${zone}`);return}
@@ -162,7 +166,31 @@ function buildRotate(){const it=held();if(!it||!it.hammer||!PREFABS[buildSel])re
 // popisek zaměřeného bloku
 function buildLabel(h,n){if(h.b===CAMP)return n+' · E zásoby';const b=builds.get(cellBuild.get(bi(h.x,h.y,h.z)));if(!b)return n;const pf=PREFABS[b.pf];
  if(h.b===SCAF||b.c.some(c=>blk[c[0]]===SCAF)){const[d,t]=siteProg(b);return`Staveniště: ${pf.n} ${d}/${t} · levé tlačítko kladivem stavět`}
- return buildSel==='rozebrat'&&held()&&held().hammer?n+' · drž pravé: rozebrat':n}
+ const hm=held()&&held().hammer;if(hm&&buildSel==='rozebrat')return n+' · drž pravé: rozebrat';
+ return hm&&b.c.some(c=>blockDmg.get(c[0])>0)?`${n} · levé: opravit celou stavbu`:n}
+
+/* ---------- nájezd na tábor, varování, hromadná oprava ---------- */
+// v noci, když je hráč u tábora, jde část zombíků (35 %, za krvavého měsíce 50 %) po táboře – viz updZombies v 04
+let raidWas=false;
+function campRaid(){const r=!!camp&&state==='play'&&isNight()&&Math.hypot(P.pos.x-camp.x-.5,P.pos.z-camp.z-.5)<=CAMP_R+10;
+ if(!r){raidWas=false;return r}if(!raidWas&&zombies.some(z=>!z.dead)){raidWas=true;msg('Zombíci jdou i po táboře – braň ho, jinak přijdeš o zásoby!','r')}return r}
+const campHp=()=>camp?Math.max(0,Math.round(100-(blockDmg.get(bi(camp.x,camp.y,camp.z))||0)/BLK[CAMP].hp*100)):0;
+const DIR8=['severu','severovýchodě','východě','jihovýchodě','jihu','jihozápadě','západě','severozápadě'];
+function dirFrom(x,z){const a=(Math.atan2(x+.5-P.pos.x,-(z+.5-P.pos.z))*180/Math.PI+360)%360;return DIR8[Math.round(a/45)%8]}
+let warnT=0;const warnB=new Map();
+function buildDamaged(x,y,z,b,i,d){const now=performance.now();if(now<warnT)return;
+ if(b===CAMP){warnT=now+5000;msg(`Tábor je pod útokem! Zbývá ${Math.max(0,Math.round(100-d/BLK[CAMP].hp*100))} %`,'r');return}
+ const bd=builds.get(cellBuild.get(i));if(!bd||d<BLK[b].hp*.4||(warnB.get(bd.id)||0)>now)return;
+ warnB.set(bd.id,now+15000);warnT=now+3000;msg(`${PREFABS[bd.pf].n} na ${dirFrom(x,z)} povoluje!`,'r')}
+// kladivo na hotové stavbě: každý úder opraví až 3 nejpoškozenější bloky celé stavby (materiál z tábora, pak z batohu)
+function repairBuild(){const h=pick(3.2,false);if(!h||h.k!=='blk')return false;
+ let list,uc,name;if(h.b===CAMP&&camp){const i=bi(camp.x,camp.y,camp.z);list=[[i,CAMP]];uc=true;name='Tábor'}
+ else{const b=buildAt(h);if(!b)return false;uc=campIn(b.sx+.5,b.y,b.sz+.5);name=PREFABS[b.pf].n;list=b.c.filter(c=>c[1]!==DOORT&&blk[c[0]]&&blk[c[0]]!==SCAF).map(c=>[c[0],blk[c[0]]])}
+ const dmg=list.filter(([i])=>blockDmg.get(i)>0).sort((a,b)=>blockDmg.get(b[0])/BLK[b[1]].hp-blockDmg.get(a[0])/BLK[a[1]].hp);
+ if(!dmg.length){if(h.b===CAMP||list.length>1){sfx('hit',.6);return true}return false}
+ let n=0,miss=0;for(const[i,t]of dmg.slice(0,3)){const m=REPMAT[t];if(!m){continue}if(!takeMats([[m,1]],uc)){miss=m;break}blockDmg.delete(i);n++;const[x,y,z]=bkey(i);burstAt(x+.5,y+.5,z+.5,[160,140,110],4)}
+ if(n){crackDirty=true;sfx('hit');addXP(n);const left=dmg.length-n;msg(left?`Opraveno: ${name} – zbývá ${left} ${left<5?'bloky':'bloků'}`:`Opraveno: ${name}`,'g')}
+ else if(miss)msg(`Na opravu potřebuješ: ${IT[miss].n}`,'r');return true}
 
 /* ---------- ukládání ---------- */
 function buildSave(){return{camp,n:buildNext,b:[...builds.values()].map(b=>[b.id,b.pf,Math.round(b.w*100)/100,b.sx,b.sz,b.y,b.R[0],b.R[1],b.c.flat()])}}

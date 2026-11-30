@@ -122,7 +122,7 @@ function updMining(dt){
  if(it&&it.gun){ring.style.strokeDashoffset=reloadT>0?100.5*(reloadT/it.gun.reload):100.5;mine.t=0;return}
  if(!mouseL||invOpen){ring.style.strokeDashoffset=100.5;mine.t=0;return}
  if(tryAttack(false)){mine.t=0;return}
- if(it&&it.hammer){if(P.atkCd<=0){P.atkCd=.5;swingT=1;if(!buildHit())repairBlock()}ring.style.strokeDashoffset=buildRing();return}
+ if(it&&it.hammer){if(P.atkCd<=0){P.atkCd=.5;swingT=1;if(!buildHit()&&!repairBuild())repairBlock()}ring.style.strokeDashoffset=buildRing();return}
  const h=pick(3.2,false),ti=targetInfo(h);if(!ti){mine.t=0;ring.style.strokeDashoffset=100.5;return}
  if(ti.key!==mine.key){mine.key=ti.key;mine.t=0}
  let mult=1;if(it&&it.tool&&ti.tool&&it.tool[ti.tool])mult=it.tool[ti.tool];else if(ti.tool==='pick'&&!(it&&it.tool))mult=.55;
@@ -413,7 +413,7 @@ setTimeout(async()=>{
    animalAt:(k,x,z)=>{const y=topSurface(x,z);if(y<0)return null;const a=new Animal(k||'deer',x,y+.02,z);animals.push(a);return a},
    get gun(){return{mag:gunMag,reloadT,ammo:count(123)}},
    tick:s=>{for(let t=0;t<s&&state==='play';t+=.05)update(.05)},
-   get camp(){return camp},builds,PREFABS,useItem,buildRMB,updGhost,save,ghostPlan,placeSite,buildHit,dismantle,openCamp,closeCamp,wheelOpenF,wheelClose,
+   get camp(){return camp},builds,PREFABS,navC,campRaid,repairBuild,campHp,useItem,buildRMB,updGhost,save,ghostPlan,placeSite,buildHit,dismantle,openCamp,closeCamp,wheelOpenF,wheelClose,
    set buildSel(v){buildSel=v},get buildSel(){return buildSel},set buildRot(v){buildRot=v}};
  }catch(e){$('#loading').textContent='Chyba při startu: '+e.message;throw e}
 },40);

@@ -4364,7 +4364,7 @@ const BLK={
  23:{n:'Palisáda',tex:'palis',hard:2.5,hp:16,tool:'axe',drop:[[100,2]]},
  24:{n:'Gabion',tex:'gabion',hard:4,hp:30,tool:'pick',drop:[[101,2]]},
  25:{n:'Ostnatý drát',kind:'wire',solid:false,hard:.8,hp:12,drop:[[104,1]],d:'Zpomalí a poraní zombíky, kteří jím projdou.'},
- 26:{n:'Stavební tábor',tex:'camp',size:.92,hard:2,hp:30,tool:'axe',drop:[[26,1]],d:'Polož ho a kolem vznikne stavební zóna (14 m). E otevře zásoby. Velké stavby z kola staveb jdou jen v zóně.'},
+ 26:{n:'Stavební tábor',tex:'camp',size:.92,hard:2,hp:60,tool:'axe',drop:[[26,1]],d:'Polož ho a kolem vznikne stavební zóna (14 m). E otevře zásoby. Velké stavby z kola staveb jdou jen v zóně. V noci po něm jdou zombíci – když ho zničí, zásoby zmizí.'},
 };
 const UPG={13:[PLANKS,[[100,4]]],1:[STONEW,[[101,4],[103,2]]],2:[CONCRETE,[[101,4],[103,3]]],12:[REINF,[[104,3]]]};
 const REPMAT={13:100,1:100,2:101,12:101,3:104,14:100,15:100,6:101,7:101,8:100,9:100,22:103,23:100,24:101,25:104,26:100};
@@ -5114,7 +5114,7 @@ function spawnZombie(kind,minD=24,maxD=38){
   if(seenByPlayer(x,y+1.6,z)||seenByPlayer(x,y+.9,z))continue;
   zombies.push(new Zombie(x,y+.02,z,kind));return true}return false}
 const blockDmg=new Map();
-function damageBlock(x,y,z,amt){let b=B(x,y,z);if(!b)return;if(b===DOORT){y--;b=B(x,y,z);if(b!==DOOR)return}crackDirty=true;const i=bi(x,y,z);const d=(blockDmg.get(i)||0)+amt;
+function damageBlock(x,y,z,amt){let b=B(x,y,z);if(!b)return;if(b===DOORT){y--;b=B(x,y,z);if(b!==DOOR)return}crackDirty=true;const i=bi(x,y,z);const d=(blockDmg.get(i)||0)+amt;if(state==='play')buildDamaged(x,y,z,b,i,d);
  if(d>=BLK[b].hp){setBlock(x,y,z,0);burstAt(x+.5,y+.5,z+.5,b===GLASS?[180,200,210]:[120,110,100],14);sfx(b===GLASS?'glass':'break',vol3(x+.5,y+.5,z+.5))}else blockDmg.set(i,d)}
 const vol3=(x,y,z)=>1/(1+Math.hypot(P.pos.x-x,P.pos.y-y,P.pos.z-z)/6);
 let shake=0;
@@ -5126,11 +5126,13 @@ function digTerrain(gx,gy,gz){if(gy<=1)return 0;const i=gi(gx,gy,gz);if(dens[i]<
 // Dijkstra od hráče přes sloupce XZ v okruhu NAV_R. Cena je čas v sekundách: chůze + prokousání bloků (podle zbývajících HP)
 // + kopání terénu u strmých stěn. Zombíci jdou po klesající ceně, takže obcházejí zdi a útočí na nejslabší místo obrany (jako v 7DTD).
 const NAV_R=40,NAV_N=NAV_R*2+1,NAV_C=NAV_N*NAV_N,NAV_WALK=.28,NAV_DPS=1.3,NAV_JUMP=1.05;
-const nav={ox:0,oz:0,gen:0,ready:false,t:0,ms:0,stamp:new Int32Array(NAV_C),closed:new Int32Array(NAV_C),g:new Float32Array(NAV_C),ex:new Float32Array(NAV_C),dist:new Float32Array(NAV_C),
- hi:new Int32Array(NAV_C*8+8),hk:new Float32Array(NAV_C*8+8),hn:0};
+// dvě pole: nav = cesta k hráči, navC = cesta ke stavebnímu táboru (pro zombíky, kteří v noci jdou po táboře)
+const mkNav=()=>({ox:0,oz:0,gen:0,ready:false,t:0,ms:0,stamp:new Int32Array(NAV_C),closed:new Int32Array(NAV_C),g:new Float32Array(NAV_C),ex:new Float32Array(NAV_C),dist:new Float32Array(NAV_C),
+ hi:new Int32Array(NAV_C*8+8),hk:new Float32Array(NAV_C*8+8),hn:0});
+const nav=mkNav(),navC=mkNav();
 const NAV_D=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
-function navPush(i,k){let n=nav.hn++;const H=nav.hi,K=nav.hk;while(n>0){const p=(n-1)>>1;if(K[p]<=k)break;H[n]=H[p];K[n]=K[p];n=p}H[n]=i;K[n]=k}
-function navPop(){const H=nav.hi,K=nav.hk,top=H[0];const n=--nav.hn;if(n>0){const i=H[n],k=K[n];let j=0;for(;;){let c=2*j+1;if(c>=n)break;if(c+1<n&&K[c+1]<K[c])c++;if(K[c]>=k)break;H[j]=H[c];K[j]=K[c];j=c}H[j]=i;K[j]=k}return top}
+function navPush(N_,i,k){let n=N_.hn++;const H=N_.hi,K=N_.hk;while(n>0){const p=(n-1)>>1;if(K[p]<=k)break;H[n]=H[p];K[n]=K[p];n=p}H[n]=i;K[n]=k}
+function navPop(N_){const H=N_.hi,K=N_.hk,top=H[0];const n=--N_.hn;if(n>0){const i=H[n],k=K[n];let j=0;for(;;){let c=2*j+1;if(c>=n)break;if(c+1<n&&K[c+1]<K[c])c++;if(K[c]>=k)break;H[j]=H[c];K[j]=K[c];j=c}H[j]=i;K[j]=k}return top}
 // výška, na které zombík v daném sloupci stojí: terén + podlahy/schody, na které stačí vykročit
 function navGround(x,z,y0){const cx=x+.5,cz=z+.5;let y=clamp(Math.floor(y0),1,WH-2),lo,hi;
  if(densAt(cx,y,cz)>0){while(y<WH-1&&densAt(cx,y,cz)>0)y++;lo=y-1;hi=y}else{while(y>0&&densAt(cx,y,cz)<=0)y--;lo=y;hi=y+1}
@@ -5149,40 +5151,46 @@ function navExtra(x,z,g){if(objSolid(x+.5,g+.6,z+.5)||objSolid(x+.5,g+1.4,z+.5))
 // výška země se cachuje po sloupcích; maže ji markTerrain (kopání, stavění terénu) a setBlock
 const navGC=new Float32Array(WX*WZ).fill(NaN),navGY=new Float32Array(WX*WZ);
 function navInvalidate(x,z){for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const cx=x+dx,cz=z+dz;if(cx>=0&&cz>=0&&cx<WX&&cz<WZ)navGC[cz*WX+cx]=NaN}}
-function navReset(){navGC.fill(NaN);nav.ready=false}
-function navTouch(i){if(nav.stamp[i]===nav.gen)return;nav.stamp[i]=nav.gen;nav.dist[i]=Infinity;
- const x=nav.ox+i%NAV_N,z=nav.oz+((i/NAV_N)|0);if(x<1||z<1||x>=WX-1||z>=WZ-1){nav.g[i]=0;nav.ex[i]=Infinity;return}
- const ci=z*WX+x;let g=navGC[ci];if(g!==g||Math.abs(navGY[ci]-nav.refY)>4){g=navGround(x,z,nav.refY+4);navGC[ci]=g;navGY[ci]=nav.refY}nav.g[i]=g;nav.ex[i]=navExtra(x,z,g)}
+function navReset(){navGC.fill(NaN);nav.ready=false;navC.ready=false}
+function navTouch(N_,i){if(N_.stamp[i]===N_.gen)return;N_.stamp[i]=N_.gen;N_.dist[i]=Infinity;
+ const x=N_.ox+i%NAV_N,z=N_.oz+((i/NAV_N)|0);if(x<1||z<1||x>=WX-1||z>=WZ-1){N_.g[i]=0;N_.ex[i]=Infinity;return}
+ const ci=z*WX+x;let g=navGC[ci];if(g!==g||Math.abs(navGY[ci]-N_.refY)>4){g=navGround(x,z,N_.refY+4);navGC[ci]=g;navGY[ci]=N_.refY}N_.g[i]=g;N_.ex[i]=navExtra(x,z,g)}
 const navClimb=dh=>dh>NAV_JUMP?(dh-.8)*4:0;
-function navEdge(v,u,diag){return(diag?NAV_WALK*1.414:NAV_WALK)+nav.ex[u]+navClimb(nav.g[u]-nav.g[v])}
-function navBuild(){const t0=performance.now(),N=NAV_N;
- nav.ox=Math.floor(P.pos.x)-NAV_R;nav.oz=Math.floor(P.pos.z)-NAV_R;nav.refY=P.pos.y;nav.gen++;nav.hn=0;
- const s=NAV_R*N+NAV_R;navTouch(s);nav.ex[s]=0;nav.dist[s]=0;navPush(s,0);
- while(nav.hn){const u=navPop();if(nav.closed[u]===nav.gen)continue;nav.closed[u]=nav.gen;const ux=u%N,uz=(u/N)|0,du=nav.dist[u];
-  for(let k=0;k<8;k++){const vx=ux+NAV_D[k][0],vz=uz+NAV_D[k][1];if(vx<0||vz<0||vx>=N||vz>=N)continue;const v=vz*N+vx;navTouch(v);if(nav.closed[v]===nav.gen)continue;
-   const diag=k>=4;if(diag){const a=uz*N+vx,b=vz*N+ux;navTouch(a);navTouch(b);if(!(nav.ex[a]<.01&&nav.ex[b]<.01))continue}
-   const c=du+navEdge(v,u,diag);if(c<nav.dist[v]){nav.dist[v]=c;navPush(v,c)}}}
- nav.ready=true;nav.ms=performance.now()-t0}
+function navEdge(N_,v,u,diag){return(diag?NAV_WALK*1.414:NAV_WALK)+N_.ex[u]+navClimb(N_.g[u]-N_.g[v])}
+// N_ = pole (nav/navC), zdroj (sx,sy,sz) – hráč nebo tábor
+function navBuild(N_=nav,sx=P.pos.x,sy=P.pos.y,sz=P.pos.z){const t0=performance.now(),N=NAV_N;
+ N_.ox=Math.floor(sx)-NAV_R;N_.oz=Math.floor(sz)-NAV_R;N_.refY=sy;N_.gen++;N_.hn=0;
+ const s=NAV_R*N+NAV_R;navTouch(N_,s);N_.ex[s]=0;N_.dist[s]=0;navPush(N_,s,0);
+ while(N_.hn){const u=navPop(N_);if(N_.closed[u]===N_.gen)continue;N_.closed[u]=N_.gen;const ux=u%N,uz=(u/N)|0,du=N_.dist[u];
+  for(let k=0;k<8;k++){const vx=ux+NAV_D[k][0],vz=uz+NAV_D[k][1];if(vx<0||vz<0||vx>=N||vz>=N)continue;const v=vz*N+vx;navTouch(N_,v);if(N_.closed[v]===N_.gen)continue;
+   const diag=k>=4;if(diag){const a=uz*N+vx,b=vz*N+ux;navTouch(N_,a);navTouch(N_,b);if(!(N_.ex[a]<.01&&N_.ex[b]<.01))continue}
+   const c=du+navEdge(N_,v,u,diag);if(c<N_.dist[v]){N_.dist[v]=c;navPush(N_,v,c)}}}
+ N_.ready=true;N_.ms=performance.now()-t0}
 // směr pro zombíka: k sousedovi s nejnižší cenou; v otevřeném terénu (cena ≈ přímá vzdálenost) rovnou na hráče
 const navOut=[0,0];
-function navDir(z){if(!nav.ready)return null;const N=NAV_N,lx=Math.floor(z.pos.x)-nav.ox,lz=Math.floor(z.pos.z)-nav.oz;
- if(lx<0||lz<0||lx>=N||lz>=N)return null;const v=lz*N+lx;if(nav.stamp[v]!==nav.gen)return null;const dv=nav.dist[v];if(!(dv<1e9)||dv===0)return null;
+function navDir(z,N_=nav){if(!N_.ready)return null;const N=NAV_N,lx=Math.floor(z.pos.x)-N_.ox,lz=Math.floor(z.pos.z)-N_.oz;
+ if(lx<0||lz<0||lx>=N||lz>=N)return null;const v=lz*N+lx;if(N_.stamp[v]!==N_.gen)return null;const dv=N_.dist[v];if(!(dv<1e9)||dv===0)return null;
  if(dv<=Math.hypot(lx-NAV_R,lz-NAV_R)*NAV_WALK*1.09+.3)return null;
  let best=-1,bc=Infinity;
- for(let k=0;k<8;k++){const ux=lx+NAV_D[k][0],uz=lz+NAV_D[k][1];if(ux<0||uz<0||ux>=N||uz>=N)continue;const u=uz*N+ux;if(nav.stamp[u]!==nav.gen||!(nav.dist[u]<1e9))continue;
-  const diag=k>=4;if(diag){const a=lz*N+ux,b=uz*N+lx;if(nav.stamp[a]!==nav.gen||nav.stamp[b]!==nav.gen||!(nav.ex[a]<.01&&nav.ex[b]<.01))continue}
-  const c=nav.dist[u]+navEdge(v,u,diag);if(c<bc){bc=c;best=u}}
- if(best<0)return null;const tx=nav.ox+best%N+.5-z.pos.x,tz=nav.oz+((best/N)|0)+.5-z.pos.z,l=Math.hypot(tx,tz)||1;navOut[0]=tx/l;navOut[1]=tz/l;return navOut}
+ for(let k=0;k<8;k++){const ux=lx+NAV_D[k][0],uz=lz+NAV_D[k][1];if(ux<0||uz<0||ux>=N||uz>=N)continue;const u=uz*N+ux;if(N_.stamp[u]!==N_.gen||!(N_.dist[u]<1e9))continue;
+  const diag=k>=4;if(diag){const a=lz*N+ux,b=uz*N+lx;if(N_.stamp[a]!==N_.gen||N_.stamp[b]!==N_.gen||!(N_.ex[a]<.01&&N_.ex[b]<.01))continue}
+  const c=N_.dist[u]+navEdge(N_,v,u,diag);if(c<bc){bc=c;best=u}}
+ if(best<0)return null;const tx=N_.ox+best%N+.5-z.pos.x,tz=N_.oz+((best/N)|0)+.5-z.pos.z,l=Math.hypot(tx,tz)||1;navOut[0]=tx/l;navOut[1]=tz/l;return navOut}
 function updZombies(dt){
  const night=isNight(),bm=bloodNow(),tnow=performance.now()/1000;
  nav.t-=dt;if(nav.t<=0&&state==='play'&&zombies.some(z=>!z.dead)){nav.t=.5;navBuild()}
+ // nájezd na tábor: v noci u tábora jde část zombíků po táboře; jejich pole navC se staví mezi stavbami pole k hráči
+ const raid=campRaid(),pRaid=bm?.5:.35;if(raid){navC.t-=dt;if(!navC.ready||navC.t<=0&&nav.t>.12&&nav.t<.38){navC.t=.5;navBuild(navC,camp.x+.5,camp.y+.5,camp.z+.5)}}
  for(let i=zombies.length-1;i>=0;i--){
   const z=zombies[i];
   if(z.dead){z.deadT+=dt;const f=Math.min(1,z.deadT*2.2);z.g.rotation.x=-f*1.45;z.g.position.y=z.pos.y+Math.sin(f*Math.PI)*.15-Math.max(0,z.deadT-7)*.3;if(z.deadT>9){z.remove();zombies.splice(i,1)}continue}
-  const dx=P.pos.x-z.pos.x,dz=P.pos.z-z.pos.z,dy=P.pos.y-z.pos.y,dist=Math.hypot(dx,dz)||.001;
+  if(!raid)z.goal=0;else if(!z.goal)z.goal=Math.random()<pRaid?2:1;
+  let dx=P.pos.x-z.pos.x,dz=P.pos.z-z.pos.z,dy=P.pos.y-z.pos.y;const dist=Math.hypot(dx,dz)||.001;
   z.lodUpdate(dist);
+  const toCamp=z.goal===2&&raid&&!!camp&&dist>4;// jde po táboře, dokud mu hráč nevleze do cesty
+  if(toCamp){dx=camp.x+.5-z.pos.x;dz=camp.z+.5-z.pos.z;dy=camp.y-z.pos.y}const tdist=toCamp?Math.hypot(dx,dz)||.001:dist;
   if(dist>80&&!bm){z.remove();zombies.splice(i,1);continue}
-  const chase=state==='play'&&(bm||(night?dist<55:dist<18)||z.hp<z.maxHp||(noiseT>0&&z.pos.distanceTo(noisePos)<noiseR));
+  const chase=state==='play'&&(toCamp||bm||(night?dist<55:dist<18)||z.hp<z.maxHp||(noiseT>0&&z.pos.distanceTo(noisePos)<noiseR));
   const run=chase&&(bm||night||z.kind==='feral')&&z.kind!=='fat';
   let spd=(run?(bm?4.4:4.0):1.25)*z.spd;
   const fx=Math.floor(z.pos.x),fz=Math.floor(z.pos.z),fy=Math.floor(z.pos.y+.1);
@@ -5190,9 +5198,9 @@ function updZombies(dt){
   else if(B(fx,fy,fz)===WIRE){spd*=.25;z.tangle=.7;z.hp-=12*dt;damageBlock(fx,fy,fz,dt*.6);z.flash=.04;if(z.hp<=0){killZombie(z);continue}}
   else if(z.tangle>0){z.tangle-=dt;spd*=.55}// zamotaný v drátu ještě chvíli kulhá
   let dirx,dirz;
-  if(chase){const nd=dist>2.5?navDir(z):null;if(nd){dirx=nd[0];dirz=nd[1]}else{dirx=dx/dist;dirz=dz/dist}if(z.side){const s=z.side>0?1:-1;const nx=dirx*.3-dirz*s,nz=dirz*.3+dirx*s,l=Math.hypot(nx,nz);dirx=nx/l;dirz=nz/l;z.side-=Math.sign(z.side)*dt;if(Math.abs(z.side)<.05)z.side=0}}
+  if(chase){const nd=tdist>2.5?navDir(z,toCamp?navC:nav):null;if(nd){dirx=nd[0];dirz=nd[1]}else{dirx=dx/tdist;dirz=dz/tdist}if(z.side){const s=z.side>0?1:-1;const nx=dirx*.3-dirz*s,nz=dirz*.3+dirx*s,l=Math.hypot(nx,nz);dirx=nx/l;dirz=nz/l;z.side-=Math.sign(z.side)*dt;if(Math.abs(z.side)<.05)z.side=0}}
   else{z.wT-=dt;if(z.wT<=0){z.wander+=Math.random()*2-1;z.wT=2+Math.random()*4}dirx=Math.cos(z.wander);dirz=Math.sin(z.wander);spd*=.4}
-  const near=chase&&dist<1.05&&Math.abs(dy)<1.6;
+  const near=chase&&!toCamp&&dist<1.05&&Math.abs(dy)<1.6;
   const tv=near?0:spd,k=1-Math.exp(-7*dt);
   z.vel.x+=(dirx*tv-z.vel.x)*k;z.vel.z+=(dirz*tv-z.vel.z)*k;z.vel.y-=26*dt;if(z.vel.y<-40)z.vel.y=-40;
   if(z.inWater){z.vel.y=Math.max(z.vel.y,1.5);z.vel.x*=.97;z.vel.z*=.97}
@@ -5954,7 +5962,7 @@ function updMining(dt){
  if(it&&it.gun){ring.style.strokeDashoffset=reloadT>0?100.5*(reloadT/it.gun.reload):100.5;mine.t=0;return}
  if(!mouseL||invOpen){ring.style.strokeDashoffset=100.5;mine.t=0;return}
  if(tryAttack(false)){mine.t=0;return}
- if(it&&it.hammer){if(P.atkCd<=0){P.atkCd=.5;swingT=1;if(!buildHit())repairBlock()}ring.style.strokeDashoffset=buildRing();return}
+ if(it&&it.hammer){if(P.atkCd<=0){P.atkCd=.5;swingT=1;if(!buildHit()&&!repairBuild())repairBlock()}ring.style.strokeDashoffset=buildRing();return}
  const h=pick(3.2,false),ti=targetInfo(h);if(!ti){mine.t=0;ring.style.strokeDashoffset=100.5;return}
  if(ti.key!==mine.key){mine.key=ti.key;mine.t=0}
  let mult=1;if(it&&it.tool&&ti.tool&&it.tool[ti.tool])mult=it.tool[ti.tool];else if(ti.tool==='pick'&&!(it&&it.tool))mult=.55;
@@ -6245,7 +6253,7 @@ setTimeout(async()=>{
    animalAt:(k,x,z)=>{const y=topSurface(x,z);if(y<0)return null;const a=new Animal(k||'deer',x,y+.02,z);animals.push(a);return a},
    get gun(){return{mag:gunMag,reloadT,ammo:count(123)}},
    tick:s=>{for(let t=0;t<s&&state==='play';t+=.05)update(.05)},
-   get camp(){return camp},builds,PREFABS,useItem,buildRMB,updGhost,save,ghostPlan,placeSite,buildHit,dismantle,openCamp,closeCamp,wheelOpenF,wheelClose,
+   get camp(){return camp},builds,PREFABS,navC,campRaid,repairBuild,campHp,useItem,buildRMB,updGhost,save,ghostPlan,placeSite,buildHit,dismantle,openCamp,closeCamp,wheelOpenF,wheelClose,
    set buildSel(v){buildSel=v},get buildSel(){return buildSel},set buildRot(v){buildRot=v}};
  }catch(e){$('#loading').textContent='Chyba při startu: '+e.message;throw e}
 },40);
@@ -6315,8 +6323,12 @@ function ghostPlan(){const pf=PREFABS[buildSel];if(!pf)return null;
  let F=DIRS[r],R=[-F[1],F[0]];const w=pf.w;let sx=ax-R[0]*(w>>1),sz=az-R[1]*(w>>1),base=colBase(ax,az,ay);
  if(base===null)return{ok:false,why:'Tady stavět nejde',cells:[]};
  // přichycení na konec sousední zdi ve stejné ose (stavby navazují)
- let best=1.7;for(const b of builds.values()){if(Math.abs(b.y-base)>1||Math.abs(b.sx-sx)+Math.abs(b.sz-sz)>12)continue;if(b.R[0]!==R[0]&&b.R[0]!==-R[0]||b.R[1]!==R[1]&&b.R[1]!==-R[1])continue;
-  const bw=PREFABS[b.pf].w,RR=b.R;for(const[cx,cz]of[[b.sx+RR[0]*bw,b.sz+RR[1]*bw],[b.sx-RR[0]*w,b.sz-RR[1]*w]]){const d=Math.hypot(cx-sx,cz-sz);if(d<best){best=d;sx=cx;sz=cz;base=b.y;R=RR;F=[RR[1],-RR[0]]}}}
+ // ve stejné ose navazuje za konec; kolmo začíná vedle krajního bloku a tvoří roh do L
+ let best=1.7;const R0=R;for(const b of builds.values()){if(Math.abs(b.y-base)>1||Math.abs(b.sx-sx)+Math.abs(b.sz-sz)>12)continue;
+  const bw=PREFABS[b.pf].w,RR=b.R,par=Math.abs(RR[0])===Math.abs(R0[0]);let socks;
+  if(par)socks=[[b.sx+RR[0]*bw,b.sz+RR[1]*bw,RR],[b.sx-RR[0]*w,b.sz-RR[1]*w,RR]];
+  else{socks=[];for(const[ex,ez]of[[b.sx,b.sz],[b.sx+RR[0]*(bw-1),b.sz+RR[1]*(bw-1)]])socks.push([ex+R0[0],ez+R0[1],R0],[ex-R0[0]*w,ez-R0[1]*w,R0])}
+  for(const[cx,cz,r2]of socks){const d=Math.hypot(cx-sx,cz-sz);if(d<best){best=d;sx=cx;sz=cz;base=b.y;R=r2;F=[r2[1],-r2[0]]}}}
  const cells=[];let why='';const fill=pf.cells[0][3];
  for(let lx=0;lx<w&&!why;lx++){const cx=sx+R[0]*lx,cz=sz+R[1]*lx,cb=colBase(cx,cz,base);if(cb===null){why='Překáží terén, strom nebo jiný blok';break}
   let y0=base;if(pf.follow){if(Math.abs(cb-base)>2){why='Moc strmý svah';break}y0=cb}
@@ -6403,7 +6415,7 @@ function buildTxt(s){if(s!==lastBuildTxt){lastBuildTxt=s;const e=$('#build');e.i
 function updGhost(){
  pruneT-=1/60;if(pruneT<=0){pruneT=3;for(const[id,b]of builds)if(!b.c.some(c=>liveCell(c[0],c[1])))builds.delete(id)}
  const it=held();if(state!=='play'||invOpen||wheelOpen||!it||!it.hammer){hideGhost();buildTxt(it&&it.hammer&&!invOpen?lastBuildTxt:'');return}
- const zone=camp?(campIn(P.pos.x,P.pos.y,P.pos.z)?' · <i class="ok">v zóně tábora</i>':' · mimo zónu tábora'):'';
+ const ch=campHp(),zone=camp?(campIn(P.pos.x,P.pos.y,P.pos.z)?' · <i class="ok">v zóně tábora</i>':' · mimo zónu tábora')+(ch<100?` · <i class="no">tábor ${ch} %</i>`:''):'';
  if(buildSel==='rozebrat'){const b=buildAt(pick(3.2,false));if(b)drawGhost(b.c.filter(c=>liveCell(c[0],c[1])).map(c=>[...bkey(c[0]),c[1]===DOORT?DOOR:c[1]]),0xd8423a);else hideGhost();
   buildTxt(`<b>Rozebrat stavbu</b> · drž pravé tlačítko na stavbě · Q kolo staveb${zone}`);return}
  const pl=ghostPlan();if(pl&&siteAt(pick(3.2,false))){hideGhost();buildTxt(`<b>${esc(PREFABS[buildSel].n)}</b> · levým tlačítkem dostav staveniště${zone}`);return}
@@ -6415,7 +6427,31 @@ function buildRotate(){const it=held();if(!it||!it.hammer||!PREFABS[buildSel])re
 // popisek zaměřeného bloku
 function buildLabel(h,n){if(h.b===CAMP)return n+' · E zásoby';const b=builds.get(cellBuild.get(bi(h.x,h.y,h.z)));if(!b)return n;const pf=PREFABS[b.pf];
  if(h.b===SCAF||b.c.some(c=>blk[c[0]]===SCAF)){const[d,t]=siteProg(b);return`Staveniště: ${pf.n} ${d}/${t} · levé tlačítko kladivem stavět`}
- return buildSel==='rozebrat'&&held()&&held().hammer?n+' · drž pravé: rozebrat':n}
+ const hm=held()&&held().hammer;if(hm&&buildSel==='rozebrat')return n+' · drž pravé: rozebrat';
+ return hm&&b.c.some(c=>blockDmg.get(c[0])>0)?`${n} · levé: opravit celou stavbu`:n}
+
+/* ---------- nájezd na tábor, varování, hromadná oprava ---------- */
+// v noci, když je hráč u tábora, jde část zombíků (35 %, za krvavého měsíce 50 %) po táboře – viz updZombies v 04
+let raidWas=false;
+function campRaid(){const r=!!camp&&state==='play'&&isNight()&&Math.hypot(P.pos.x-camp.x-.5,P.pos.z-camp.z-.5)<=CAMP_R+10;
+ if(!r){raidWas=false;return r}if(!raidWas&&zombies.some(z=>!z.dead)){raidWas=true;msg('Zombíci jdou i po táboře – braň ho, jinak přijdeš o zásoby!','r')}return r}
+const campHp=()=>camp?Math.max(0,Math.round(100-(blockDmg.get(bi(camp.x,camp.y,camp.z))||0)/BLK[CAMP].hp*100)):0;
+const DIR8=['severu','severovýchodě','východě','jihovýchodě','jihu','jihozápadě','západě','severozápadě'];
+function dirFrom(x,z){const a=(Math.atan2(x+.5-P.pos.x,-(z+.5-P.pos.z))*180/Math.PI+360)%360;return DIR8[Math.round(a/45)%8]}
+let warnT=0;const warnB=new Map();
+function buildDamaged(x,y,z,b,i,d){const now=performance.now();if(now<warnT)return;
+ if(b===CAMP){warnT=now+5000;msg(`Tábor je pod útokem! Zbývá ${Math.max(0,Math.round(100-d/BLK[CAMP].hp*100))} %`,'r');return}
+ const bd=builds.get(cellBuild.get(i));if(!bd||d<BLK[b].hp*.4||(warnB.get(bd.id)||0)>now)return;
+ warnB.set(bd.id,now+15000);warnT=now+3000;msg(`${PREFABS[bd.pf].n} na ${dirFrom(x,z)} povoluje!`,'r')}
+// kladivo na hotové stavbě: každý úder opraví až 3 nejpoškozenější bloky celé stavby (materiál z tábora, pak z batohu)
+function repairBuild(){const h=pick(3.2,false);if(!h||h.k!=='blk')return false;
+ let list,uc,name;if(h.b===CAMP&&camp){const i=bi(camp.x,camp.y,camp.z);list=[[i,CAMP]];uc=true;name='Tábor'}
+ else{const b=buildAt(h);if(!b)return false;uc=campIn(b.sx+.5,b.y,b.sz+.5);name=PREFABS[b.pf].n;list=b.c.filter(c=>c[1]!==DOORT&&blk[c[0]]&&blk[c[0]]!==SCAF).map(c=>[c[0],blk[c[0]]])}
+ const dmg=list.filter(([i])=>blockDmg.get(i)>0).sort((a,b)=>blockDmg.get(b[0])/BLK[b[1]].hp-blockDmg.get(a[0])/BLK[a[1]].hp);
+ if(!dmg.length){if(h.b===CAMP||list.length>1){sfx('hit',.6);return true}return false}
+ let n=0,miss=0;for(const[i,t]of dmg.slice(0,3)){const m=REPMAT[t];if(!m){continue}if(!takeMats([[m,1]],uc)){miss=m;break}blockDmg.delete(i);n++;const[x,y,z]=bkey(i);burstAt(x+.5,y+.5,z+.5,[160,140,110],4)}
+ if(n){crackDirty=true;sfx('hit');addXP(n);const left=dmg.length-n;msg(left?`Opraveno: ${name} – zbývá ${left} ${left<5?'bloky':'bloků'}`:`Opraveno: ${name}`,'g')}
+ else if(miss)msg(`Na opravu potřebuješ: ${IT[miss].n}`,'r');return true}
 
 /* ---------- ukládání ---------- */
 function buildSave(){return{camp,n:buildNext,b:[...builds.values()].map(b=>[b.id,b.pf,Math.round(b.w*100)/100,b.sx,b.sz,b.y,b.R[0],b.R[1],b.c.flat()])}}

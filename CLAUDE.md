@@ -49,6 +49,10 @@ Při změně generátoru světa nebo formátu uložení zvyš klíč uložení (
 - Nová stavba = položka v `PREFABS` + cena a pracnost bloku v `BCOST`/`BWORK` (a případně nový blok v `BLK` s texturou v `genTextures`). Kolo i panel tábora se doplní samy.
 - Hotové stavby jsou obyčejné bloky; `builds` (Map id → {pf, c:[[index bloku, typ]], w, sx, sz, y, R}) a `cellBuild` (index → id) slouží jen k dostavění, přichytávání a rozebírání.
 - Tábor je blok `CAMP`; když ho zničí zombíci, zásoby zmizí (`campRemoved`), když ho hráč vytěží, vrátí se do batohu (`campRefund`).
+- **Nájezd na tábor** (`campRaid()`): v noci, když je hráč do 24 m od tábora, dostane každý zombík cíl `z.goal` – 35 % (za krvavého měsíce 50 %) jde po táboře (`goal=2`), ostatní po hráči. Po táboře jdou podle druhého navigačního pole `navC` (stejný Dijkstra jako `nav`, zdroj = tábor, staví se mezi přestavbami `nav`); když je hráč blíž než 4 m, jdou po něm. Do táboru se prokousají jako do každého bloku (hp 60).
+- Varování (`buildDamaged`, volá `damageBlock`): útok na tábor a blok stavby pod 60 % HP → hláška se světovou stranou od hráče (`dirFrom`).
+- Hromadná oprava (`repairBuild`): levé tlačítko kladiva na hotové stavbě opraví až 3 nejpoškozenější bloky celé stavby (materiál `REPMAT`, z tábora a pak z batohu); jinak běžné `repairBlock`.
+- Přichytávání: ve stejné ose navazuje za konec stavby, kolmo začíná vedle krajního bloku (roh do L).
 
 ## Modely (SDF)
 - Modelová funkce vrací `SDF.model([{s:tvar,k:hladkost,tag:oblast,bone:kost,sub:odečíst}],{disp,dispMax})`. Registruje se `SDFQ.fn(fce)` a úloha `SDFQ.add(klíč,{fn,args,cell,opt})`;

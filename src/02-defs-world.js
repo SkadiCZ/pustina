@@ -27,7 +27,7 @@ const BLK={
  23:{n:'Palisáda',tex:'palis',hard:2.5,hp:16,tool:'axe',drop:[[100,2]]},
  24:{n:'Gabion',tex:'gabion',hard:4,hp:30,tool:'pick',drop:[[101,2]]},
  25:{n:'Ostnatý drát',kind:'wire',solid:false,hard:.8,hp:12,drop:[[104,1]],d:'Zpomalí a poraní zombíky, kteří jím projdou.'},
- 26:{n:'Stavební tábor',tex:'camp',size:.92,hard:2,hp:30,tool:'axe',drop:[[26,1]],d:'Polož ho a kolem vznikne stavební zóna (14 m). E otevře zásoby. Velké stavby z kola staveb jdou jen v zóně.'},
+ 26:{n:'Stavební tábor',tex:'camp',size:.92,hard:2,hp:60,tool:'axe',drop:[[26,1]],d:'Polož ho a kolem vznikne stavební zóna (14 m). E otevře zásoby. Velké stavby z kola staveb jdou jen v zóně. V noci po něm jdou zombíci – když ho zničí, zásoby zmizí.'},
 };
 const UPG={13:[PLANKS,[[100,4]]],1:[STONEW,[[101,4],[103,2]]],2:[CONCRETE,[[101,4],[103,3]]],12:[REINF,[[104,3]]]};
 const REPMAT={13:100,1:100,2:101,12:101,3:104,14:100,15:100,6:101,7:101,8:100,9:100,22:103,23:100,24:101,25:104,26:100};
